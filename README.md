@@ -2,19 +2,19 @@
 
 # Living Leonida
 
-Find Brian at the marina during the day or in his backyard after work. Drop by Stockport and you might hear Andrea and Karim arguing about a radio. Walk up, press **Talk**, and take someone along for the ride.
+Find Brian at the marina during the day or in his backyard after work. Drop by Stockport and you might hear Andrea and Karim arguing about a radio. Walk up, press **Talk**, and take someone along for the ride. They have their own loadouts, outfits, and will tag along and defend when you get into trouble.
 
 **[Download Living Leonida 0.4.0](Living-Leonida-0.4.0.zip?raw=true)** · [Install](#installation) · [Meet the crew](#meet-the-crew) · [Controls](#controls)
 
 ## Installation
 
-This private build runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VISE script libraries. The development setup uses game build **1.0.2.1**. The download includes the mod only.
+This private build runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VISE script libraries. The development setup uses game build **1.0.2.1**. The download includes the mod only. (Not tested on other ports but should work just the same)
 
 1. Close the game. Back up any existing `crew.luau`, `stockport_probe.luau` and `crew_assets` in your VODKA `scripts` folder.
 2. Download **Living-Leonida-0.4.0.zip** above and extract it. Copy its **scripts** folder into the VODKA folder, merging it with the existing folder. Check that you have `Vodka/scripts/crew.luau` and `Vodka/scripts/crew_assets/`.
-3. Start free roam and open **Crew** on the in-game phone. You should see nine names. Select Brian and press **Down** on his card to try a waypoint.
+3. Start free roam and open the **Crew** App on the in-game phone. You should see nine names. Select Brian and press **Down** on his card to try a waypoint.
 
-The ZIP contains the matching portraits, 53 outfit previews and four menu sounds. The separate Luau files in this repository are for reviewing the source. Leave the **optional** folder aside for a normal installation.
+The ZIP contains the matching custom portraits, 53 outfit previews and four custom menu sounds. The separate Luau files in this repository are for reviewing the source. Leave the **optional** folder aside for a normal installation.
 
 ## Meet the crew
 
@@ -30,7 +30,7 @@ The ZIP contains the matching portraits, 53 outfit previews and four menu sounds
 | Pilot Pete | Use his Crew waypoint outdoors | — |
 | Dre'Quan | Follow his Crew waypoint and enter the building | — |
 
-Residents appear when you get close or enter their building. They walk between local stops and pause when you approach. At Stockport, nearby crew members can greet each other or trade subtitled remarks. The room script restores the planning interior on your first visit.
+Residents appear when you get close or enter their building. They walk between local stops occasionally stopping to do things like check their phones, smoke, talk, and pause when you approach. At Stockport, nearby crew members can greet each other or trade subtitled remarks. The room script restores the planning interior on your first visit. 
 
 ## Controls
 
