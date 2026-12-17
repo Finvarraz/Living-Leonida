@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="305" viewBox="0 0 1200 305" role="img" aria-label="Living Leonida — Free roam companions">
+<defs>
+ <linearGradient id="sky" x2="0.97" y2="0.28"><stop stop-color="#12142e"/><stop offset=".58" stop-color="#35265e"/><stop offset="1" stop-color="#ae4969"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe69a"/><stop offset="1" stop-color="#ff6678"/></linearGradient>
+ <pattern id="glass" width="13" height="12" patternUnits="userSpaceOnUse"><rect width="4" height="3" fill="#ffd599"/></pattern>
+</defs>
+<rect width="1200" height="305" rx="18" fill="url(#sky)"/>
+<circle cx="945" cy="159" r="126" fill="url(#sun)"/>
+<path fill="#6a386a" d="M790 148h310v5H790zm0 17h310v7H790zm0 18h310v9H790zm0 18h310v12H790z"/>
+<path fill="#272147" d="M605 269v-31h36v-45h22v22h24v-50h50v43h22v-29h31v27h33v-74h16v-15h15v15h13v82h17v-34h29v49h68v-86h27v-40h42v99h32v-28h34v89Z"/>
+<path fill="#12142e" d="M0 254h660v-23h66v-18h42v26h40v-49h54v40h24v-75h22v-14h17v14h13v94h44v-60h54v25h26v-51h28v-28h30v-17h31v107h49v62q0 18-18 18H18q-18 0-18-18Z"/>
+<path fill="url(#glass)" opacity=".73" d="M893 166h33v57h-33zm99 35h34v24h-34zm135-70h17v62h-17zm-296 72h19v27h-19z"/>
+<g font-family="Arial, Helvetica, sans-serif" font-weight="bold">
+<text x="55" y="66" font-size="19" letter-spacing="5" fill="#76eadc">GTA VI  /  FREE ROAM</text>
+<text x="47" y="167" font-size="97" letter-spacing="-5" fill="#fff6ed">Living Leonida</text>
+<text x="55" y="220" font-size="25" font-weight="normal" fill="#f7dbea">The story ends. Your crew sticks around.</text>
+<text x="55" y="287" font-size="15" letter-spacing="3" fill="#76eadc">VODKA   /   VISE                                  09   COMPANIONS</text>
+</g></svg>

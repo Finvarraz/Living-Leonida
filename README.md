@@ -1,0 +1,62 @@
+![Living Leonida — The story ends. Your crew sticks around.](living-leonida.svg)
+
+# Living Leonida
+
+Find Brian at the marina during the day or in his backyard after work. Drop by Stockport and you might hear Andrea and Karim arguing about a radio. Walk up, press **Talk**, and take someone along for the ride.
+
+**[Download Living Leonida 0.4.0](Living-Leonida-0.4.0.zip?raw=true)** · [Install](#installation) · [Meet the crew](#meet-the-crew) · [Controls](#controls)
+
+## Installation
+
+This private build runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VISE script libraries. The development setup uses game build **1.0.2.1**. The download includes the mod only.
+
+1. Close the game. Back up any existing `crew.luau`, `stockport_probe.luau` and `crew_assets` in your VODKA `scripts` folder.
+2. Download **Living-Leonida-0.4.0.zip** above and extract it. Copy its **scripts** folder into the VODKA folder, merging it with the existing folder. Check that you have `Vodka/scripts/crew.luau` and `Vodka/scripts/crew_assets/`.
+3. Start free roam and open **Crew** on the in-game phone. You should see nine names. Select Brian and press **Down** on his card to try a waypoint.
+
+The ZIP contains the matching portraits, 53 outfit previews and four menu sounds. The separate Luau files in this repository are for reviewing the source. Leave the **optional** folder aside for a normal installation.
+
+## Meet the crew
+
+| Character | Where to find them | Outfit previews |
+| --- | --- | ---: |
+| Raul | Stockport, downstairs | 21 |
+| Andrea | Stockport, upstairs | 21 |
+| Brian | Marina from 9 AM to 6 PM, backyard otherwise | 11 |
+| Felipe | Stockport, downstairs | — |
+| Karim | Stockport, upstairs | — |
+| Nicole | Stockport, upstairs | — |
+| Vicki | Delights | — |
+| Pilot Pete | Use his Crew waypoint outdoors | — |
+| Dre'Quan | Follow his Crew waypoint and enter the building | — |
+
+Residents appear when you get close or enter their building. They walk between local stops and pause when you approach. At Stockport, nearby crew members can greet each other or trade subtitled remarks. The room script restores the planning interior on your first visit.
+
+## Controls
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Browse crew or outfits | ↑ / ↓ | D-pad up / down |
+| Select | Enter or Shift | A |
+| Back | Backspace or R | B |
+| Set a waypoint on a supported card | ↓ | D-pad down |
+
+**In person** — Stand within about two metres of someone and use **Talk**. Close your phone first.
+
+**By phone** — Pick **Call**. For Raul, Andrea and Brian, choose an outfit to place the call. The mod remembers the selection. If you're driving, stop to let your companion catch up. Select **Send home** on their card to dismiss them.
+
+## Troubleshooting
+
+- **No Crew tile?** Check `vise.log` for `crew: loaded: 9 in the crew`. Check that VISE includes `ui_kit`, `ui_kit_draw`, `game_ui`, `npc_director`, `world_nav`, `vehicle_helpers`, `vise_helpers` and `prompt_helpers` under `scripts/lib`, plus `scripts/examples/ui_kit_examples/contact.png`.
+- **Someone missing?** Finish any active mission, step away from their exact spawn point and check their card. A downed companion can be unavailable for ten minutes.
+- **Empty Stockport room?** Inside the building, hold the grave accent key and tap **7** to toggle the planning room. The residents need the restored room active.
+- **Optional locker** — `optional/hq_locker.luau` is an experimental selector for owned inventory. It does not reproduce the full trunk loadout screen. Leave it disabled if you encounter instability.
+- **Uninstall** — Close the game, remove the two installed scripts and the mod's `crew_assets` folder, then restore any backups. Remove the optional locker script if you installed it.
+
+### Build notes
+
+The repository tracks a private snapshot of the Crew scripts and Stockport changes. The ZIP excludes the game, runtime, SDK, saves, logs and development backups. Keep this build private while asset permissions are unverified.
+
+**ZIP SHA-256**  
+`67d4cc5790dc26cc99ea9a255d7ec0de58b0cdb0d0d2f635dabfebbef30f5627`
+
