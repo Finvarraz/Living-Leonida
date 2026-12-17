@@ -8,7 +8,7 @@ Find Brian at the marina during the day or in his backyard after work. Drop by S
 
 ## Installation
 
-This private build runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VISE script libraries. The development setup uses game build **1.0.2.1**. The download includes the mod only. (Not tested on other ports but should work just the same)
+This mod runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VISE script libraries. The development setup uses game build **1.0.2.1**. The download includes the mod only. (Not tested on other ports but should work just the same)
 
 1. Close the game. Back up any existing `crew.luau`, `stockport_probe.luau` and `crew_assets` in your VODKA `scripts` folder.
 2. Download **Living-Leonida-0.4.0.zip** above and extract it. Copy its **scripts** folder into the VODKA folder, merging it with the existing folder. Check that you have `Vodka/scripts/crew.luau` and `Vodka/scripts/crew_assets/`.
