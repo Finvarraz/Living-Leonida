@@ -1,5 +1,5 @@
 --!strict
--- Crew 0.4.0: Walk up to a resident and use the native TALK interaction.
+-- Crew 0.5.0: Walk up to a resident and use the native TALK interaction.
 --
 -- A "Crew" tile on the phone opens Crew on the phone's own screen (drawn by
 -- the game's renderer while the phone stays in your hand). It lists your crew
@@ -75,71 +75,235 @@ type Member = {
 -- repeat them with or without glasses, or are mission states: dirty, bloodied).
 -- Pictures were cropped from in-game screenshots.
 local RAUL_OUTFITS: { Outfit } = {
-    { hash = 0x31979DC0, name = "Linen Shirt", pic = "crew_assets/outfits/raul_01.png" },
-    { hash = 0x37FAF206, name = "Leather Jacket & Scarf", pic = "crew_assets/outfits/raul_02.png" },
-    { hash = 0xD01C8E41, name = "Leather Jacket", pic = "crew_assets/outfits/raul_09.png" },
-    { hash = 0x6A448F6A, name = "Plum Shirt", pic = "crew_assets/outfits/raul_04.png" },
-    { hash = 0x8BD55F99, name = "Charcoal Shirt", pic = "crew_assets/outfits/raul_15.png" },
-    { hash = 0x1496FEE4, name = "Brown Knit Shirt", pic = "crew_assets/outfits/raul_17.png" },
-    { hash = 0xA89A206C, name = "Mint Shirt", pic = "crew_assets/outfits/raul_16.png" },
-    { hash = 0x5C366E8A, name = "Olive Shirt", pic = "crew_assets/outfits/raul_23.png" },
-    { hash = 0xB17B08A9, name = "Denim Shirt", pic = "crew_assets/outfits/raul_42.png" },
-    { hash = 0xE74C097B, name = "Palm Print & Cap", pic = "crew_assets/outfits/raul_12.png" },
-    { hash = 0xD0E42614, name = "Black Tee", pic = "crew_assets/outfits/raul_06.png" },
-    { hash = 0x68B6B759, name = "White Tee", pic = "crew_assets/outfits/raul_07.png" },
-    { hash = 0x94CFE480, name = "Cream Suit", pic = "crew_assets/outfits/raul_05.png" },
-    { hash = 0x8C7CCD5A, name = "Cream Suit, Black Shirt", pic = "crew_assets/outfits/raul_27.png" },
-    { hash = 0x8D1537B7, name = "Grey Blazer", pic = "crew_assets/outfits/raul_25.png" },
-    { hash = 0x1FD3E559, name = "Polo & Apron", pic = "crew_assets/outfits/raul_20.png" },
-    { hash = 0x27D7439E, name = "Hi-Vis Vest", pic = "crew_assets/outfits/raul_22.png" },
-    { hash = 0x0E1841E2, name = "Hi-Vis, Masked", pic = "crew_assets/outfits/raul_21.png" },
-    { hash = 0x2DF996D5, name = "Body Armor", pic = "crew_assets/outfits/raul_10.png" },
-    { hash = 0xA388764E, name = "Body Armor, Skull Mask", pic = "crew_assets/outfits/raul_37.png" },
-    { hash = 0x33C4226A, name = "Cream Suit, Skull Mask", pic = "crew_assets/outfits/raul_11.png" },
+    { hash = 0x31979DC0, name = "Linen Shirt", pic = "crew_assets/outfits/raul_01.jpg" },
+    { hash = 0x37FAF206, name = "Leather Jacket & Scarf", pic = "crew_assets/outfits/raul_02.jpg" },
+    { hash = 0xD01C8E41, name = "Leather Jacket", pic = "crew_assets/outfits/raul_09.jpg" },
+    { hash = 0x6A448F6A, name = "Plum Shirt", pic = "crew_assets/outfits/raul_04.jpg" },
+    { hash = 0x8BD55F99, name = "Charcoal Shirt", pic = "crew_assets/outfits/raul_15.jpg" },
+    { hash = 0x1496FEE4, name = "Brown Knit Shirt", pic = "crew_assets/outfits/raul_17.jpg" },
+    { hash = 0xA89A206C, name = "Mint Shirt", pic = "crew_assets/outfits/raul_16.jpg" },
+    { hash = 0x5C366E8A, name = "Olive Shirt", pic = "crew_assets/outfits/raul_23.jpg" },
+    { hash = 0xB17B08A9, name = "Denim Shirt", pic = "crew_assets/outfits/raul_42.jpg" },
+    { hash = 0xE74C097B, name = "Palm Print & Cap", pic = "crew_assets/outfits/raul_12.jpg" },
+    { hash = 0xD0E42614, name = "Black Tee", pic = "crew_assets/outfits/raul_06.jpg" },
+    { hash = 0x68B6B759, name = "White Tee", pic = "crew_assets/outfits/raul_07.jpg" },
+    { hash = 0x94CFE480, name = "Cream Suit", pic = "crew_assets/outfits/raul_05.jpg" },
+    { hash = 0x8C7CCD5A, name = "Cream Suit, Black Shirt", pic = "crew_assets/outfits/raul_27.jpg" },
+    { hash = 0x8D1537B7, name = "Grey Blazer", pic = "crew_assets/outfits/raul_25.jpg" },
+    { hash = 0x1FD3E559, name = "Polo & Apron", pic = "crew_assets/outfits/raul_20.jpg" },
+    { hash = 0x27D7439E, name = "Hi-Vis Vest", pic = "crew_assets/outfits/raul_22.jpg" },
+    { hash = 0x0E1841E2, name = "Hi-Vis, Masked", pic = "crew_assets/outfits/raul_21.jpg" },
+    { hash = 0x2DF996D5, name = "Body Armor", pic = "crew_assets/outfits/raul_10.jpg" },
+    { hash = 0xA388764E, name = "Body Armor, Skull Mask", pic = "crew_assets/outfits/raul_37.jpg" },
+    { hash = 0x33C4226A, name = "Cream Suit, Skull Mask", pic = "crew_assets/outfits/raul_11.jpg" },
 }
 
 -- Brian's outfits. The game lists 20 for cs_brian_heder; these are the distinct
 -- ones, named from in-game screenshots (the rest repeat them with other glasses).
 -- The first is what he wears anyway.
 local BRIAN_OUTFITS: { Outfit } = {
-    { hash = 0x31979DC0, name = "Fish Print Shirt", pic = "crew_assets/outfits/brian_01.png" },
-    { hash = 0xD1465E14, name = "Palm Print Shirt", pic = "crew_assets/outfits/brian_03.png" },
-    { hash = 0x69CFE2C7, name = "Navy Palm Shirt", pic = "crew_assets/outfits/brian_10.png" },
-    { hash = 0x51E9128A, name = "Red Leaf Shirt", pic = "crew_assets/outfits/brian_12.png" },
-    { hash = 0x37172290, name = "Light Blue Shirt", pic = "crew_assets/outfits/brian_15.png" },
-    { hash = 0x6A91A1AC, name = "Navy Shirt", pic = "crew_assets/outfits/brian_14.png" },
-    { hash = 0x8DF66F6A, name = "Khaki Shirt", pic = "crew_assets/outfits/brian_04.png" },
-    { hash = 0x5507DE71, name = "White Tank Top", pic = "crew_assets/outfits/brian_17.png" },
-    { hash = 0x63EBB769, name = "Bandana & Tank", pic = "crew_assets/outfits/brian_06.png" },
-    { hash = 0x7257E0F5, name = "Cap & Tank", pic = "crew_assets/outfits/brian_11.png" },
-    { hash = 0x67D73E66, name = "Swim Trunks", pic = "crew_assets/outfits/brian_13.png" },
+    { hash = 0x31979DC0, name = "Fish Print Shirt", pic = "crew_assets/outfits/brian_01.jpg" },
+    { hash = 0xD1465E14, name = "Palm Print Shirt", pic = "crew_assets/outfits/brian_03.jpg" },
+    { hash = 0x69CFE2C7, name = "Navy Palm Shirt", pic = "crew_assets/outfits/brian_10.jpg" },
+    { hash = 0x51E9128A, name = "Red Leaf Shirt", pic = "crew_assets/outfits/brian_12.jpg" },
+    { hash = 0x37172290, name = "Light Blue Shirt", pic = "crew_assets/outfits/brian_15.jpg" },
+    { hash = 0x6A91A1AC, name = "Navy Shirt", pic = "crew_assets/outfits/brian_14.jpg" },
+    { hash = 0x8DF66F6A, name = "Khaki Shirt", pic = "crew_assets/outfits/brian_04.jpg" },
+    { hash = 0x5507DE71, name = "White Tank Top", pic = "crew_assets/outfits/brian_17.jpg" },
+    { hash = 0x63EBB769, name = "Bandana & Tank", pic = "crew_assets/outfits/brian_06.jpg" },
+    { hash = 0x7257E0F5, name = "Cap & Tank", pic = "crew_assets/outfits/brian_11.jpg" },
+    { hash = 0x67D73E66, name = "Swim Trunks", pic = "crew_assets/outfits/brian_13.jpg" },
 }
 
 -- Andrea's outfits. The game lists 35 for cs_andrea; these are the distinct,
 -- clean ones, named from in-game screenshots (the rest repeat them with other
 -- hair or glasses, or are mission states). The first is what she wears anyway.
 local ANDREA_OUTFITS: { Outfit } = {
-    { hash = 0x31979DC0, name = "Green Bomber", pic = "crew_assets/outfits/andrea_01.png" },
-    { hash = 0xF02A0836, name = "Leather Jacket", pic = "crew_assets/outfits/andrea_02.png" },
-    { hash = 0xCED00127, name = "Plaid Overshirt", pic = "crew_assets/outfits/andrea_08.png" },
-    { hash = 0xBCC6904F, name = "Crop Top & Flannel", pic = "crew_assets/outfits/andrea_32.png" },
-    { hash = 0x6A448F6A, name = "White Crop Tee", pic = "crew_assets/outfits/andrea_04.png" },
-    { hash = 0xF82D26C9, name = "Striped Tank", pic = "crew_assets/outfits/andrea_13.png" },
-    { hash = 0xDF1F7557, name = "Black Sweater & Shorts", pic = "crew_assets/outfits/andrea_14.png" },
-    { hash = 0x8D1537B7, name = "Snakeskin Halter", pic = "crew_assets/outfits/andrea_21.png" },
-    { hash = 0x9FA68323, name = "Hoodie & Cap", pic = "crew_assets/outfits/andrea_20.png" },
-    { hash = 0x8BD55F99, name = "Beige Blazer", pic = "crew_assets/outfits/andrea_11.png" },
-    { hash = 0x03538305, name = "Black Blazer", pic = "crew_assets/outfits/andrea_12.png" },
-    { hash = 0x85FE46DD, name = "Cream Suit", pic = "crew_assets/outfits/andrea_05.png" },
-    { hash = 0xD01C8E41, name = "Red Jumpsuit", pic = "crew_assets/outfits/andrea_07.png" },
-    { hash = 0xC341AC36, name = "White Polo", pic = "crew_assets/outfits/andrea_19.png" },
-    { hash = 0x1FD3E559, name = "Polo & Apron", pic = "crew_assets/outfits/andrea_17.png" },
-    { hash = 0x0E1841E2, name = "Hi-Vis Vest", pic = "crew_assets/outfits/andrea_18.png" },
-    { hash = 0x5BCA7276, name = "Body Armor", pic = "crew_assets/outfits/andrea_29.png" },
-    { hash = 0x2DF996D5, name = "Body Armor, Skull Mask", pic = "crew_assets/outfits/andrea_28.png" },
-    { hash = 0x33C4226A, name = "Cream Suit, Skull Mask", pic = "crew_assets/outfits/andrea_25.png" },
-    { hash = 0x4C2C865F, name = "Red Jumpsuit, Ski Mask", pic = "crew_assets/outfits/andrea_22.png" },
-    { hash = 0x5A6622D2, name = "Red Jumpsuit, Armor", pic = "crew_assets/outfits/andrea_23.png" },
+    { hash = 0x31979DC0, name = "Green Bomber", pic = "crew_assets/outfits/andrea_01.jpg" },
+    { hash = 0xF02A0836, name = "Leather Jacket", pic = "crew_assets/outfits/andrea_02.jpg" },
+    { hash = 0xCED00127, name = "Plaid Overshirt", pic = "crew_assets/outfits/andrea_08.jpg" },
+    { hash = 0xBCC6904F, name = "Crop Top & Flannel", pic = "crew_assets/outfits/andrea_32.jpg" },
+    { hash = 0x6A448F6A, name = "White Crop Tee", pic = "crew_assets/outfits/andrea_04.jpg" },
+    { hash = 0xF82D26C9, name = "Striped Tank", pic = "crew_assets/outfits/andrea_13.jpg" },
+    { hash = 0xDF1F7557, name = "Black Sweater & Shorts", pic = "crew_assets/outfits/andrea_14.jpg" },
+    { hash = 0x8D1537B7, name = "Snakeskin Halter", pic = "crew_assets/outfits/andrea_21.jpg" },
+    { hash = 0x9FA68323, name = "Hoodie & Cap", pic = "crew_assets/outfits/andrea_20.jpg" },
+    { hash = 0x8BD55F99, name = "Beige Blazer", pic = "crew_assets/outfits/andrea_11.jpg" },
+    { hash = 0x03538305, name = "Black Blazer", pic = "crew_assets/outfits/andrea_12.jpg" },
+    { hash = 0x85FE46DD, name = "Cream Suit", pic = "crew_assets/outfits/andrea_05.jpg" },
+    { hash = 0xD01C8E41, name = "Red Jumpsuit", pic = "crew_assets/outfits/andrea_07.jpg" },
+    { hash = 0xC341AC36, name = "White Polo", pic = "crew_assets/outfits/andrea_19.jpg" },
+    { hash = 0x1FD3E559, name = "Polo & Apron", pic = "crew_assets/outfits/andrea_17.jpg" },
+    { hash = 0x0E1841E2, name = "Hi-Vis Vest", pic = "crew_assets/outfits/andrea_18.jpg" },
+    { hash = 0x5BCA7276, name = "Body Armor", pic = "crew_assets/outfits/andrea_29.jpg" },
+    { hash = 0x2DF996D5, name = "Body Armor, Skull Mask", pic = "crew_assets/outfits/andrea_28.jpg" },
+    { hash = 0x33C4226A, name = "Cream Suit, Skull Mask", pic = "crew_assets/outfits/andrea_25.jpg" },
+    { hash = 0x4C2C865F, name = "Red Jumpsuit, Ski Mask", pic = "crew_assets/outfits/andrea_22.jpg" },
+    { hash = 0x5A6622D2, name = "Red Jumpsuit, Armor", pic = "crew_assets/outfits/andrea_23.jpg" },
+}
+
+-- Dre'Quan's own outfits, in the game's order. Left out: 0x95CEA1D2 (the denim
+-- jacket with a bleeding head wound), 0x6C5FBCE7 (same as the red tee) and
+-- 0x0F0352E2 (same as the green shirt with the white cap).
+local DREQUAN_OUTFITS: { Outfit } = {
+    { hash = 0x31979DC0, name = "Grey Sweatshirt, Black Cap", pic = "crew_assets/outfits/drequan_01.jpg" },
+    { hash = 0xF8D83757, name = "Camo Overshirt, Purple Cap", pic = "crew_assets/outfits/drequan_02.jpg" },
+    { hash = 0xCFF26689, name = "Green Varsity Jacket", pic = "crew_assets/outfits/drequan_03.jpg" },
+    { hash = 0x7F94152F, name = "Manatees Jersey", pic = "crew_assets/outfits/drequan_04.jpg" },
+    { hash = 0xEE9B140B, name = "Paisley Shirt, Bucket Hat", pic = "crew_assets/outfits/drequan_05.jpg" },
+    { hash = 0x10854D33, name = "Grey Sweatshirt, Red Cap", pic = "crew_assets/outfits/drequan_06.jpg" },
+    { hash = 0xDA0C176F, name = "Red Tee", pic = "crew_assets/outfits/drequan_07.jpg" },
+    { hash = 0x94CD6254, name = "Camo Hoodie", pic = "crew_assets/outfits/drequan_08.jpg" },
+    { hash = 0x25FB04B1, name = "Black Shirt", pic = "crew_assets/outfits/drequan_09.jpg" },
+    { hash = 0x405F3979, name = "Cream Print Shirt", pic = "crew_assets/outfits/drequan_10.jpg" },
+    { hash = 0x5CB4198E, name = "Yellow Vest", pic = "crew_assets/outfits/drequan_11.jpg" },
+    { hash = 0xD6DB8DE3, name = "Yellow Vest, Worn", pic = "crew_assets/outfits/drequan_12.jpg" },
+    { hash = 0x41C33861, name = "Green Shirt, White Cap", pic = "crew_assets/outfits/drequan_13.jpg" },
+    { hash = 0x9153D785, name = "Life Vest", pic = "crew_assets/outfits/drequan_14.jpg" },
+    { hash = 0x5DC032C0, name = "White Tank Top", pic = "crew_assets/outfits/drequan_15.jpg" },
+    { hash = 0xEAA74B86, name = "Denim Jacket", pic = "crew_assets/outfits/drequan_16.jpg" },
+    { hash = 0x0360FCA5, name = "Beige Sweater, White Cap", pic = "crew_assets/outfits/drequan_18.jpg" },
+    { hash = 0xF8285EDB, name = "Sessanta Nove Tee, Beanie", pic = "crew_assets/outfits/drequan_20.jpg" },
+    { hash = 0xCC7D6915, name = "Red Tee, Bucket Hat", pic = "crew_assets/outfits/drequan_22.jpg" },
+    { hash = 0x37172290, name = "Check Shirt, Beanie", pic = "crew_assets/outfits/drequan_23.jpg" },
+    { hash = 0xB387068B, name = "Strapz Tee", pic = "crew_assets/outfits/drequan_24.jpg" },
+    { hash = 0x8C7CCD5A, name = "Eris Tee", pic = "crew_assets/outfits/drequan_25.jpg" },
+    { hash = 0xA13761EC, name = "Grey Hoodie", pic = "crew_assets/outfits/drequan_26.jpg" },
+    { hash = 0x42DDCBA6, name = "Olive Shirt", pic = "crew_assets/outfits/drequan_27.jpg" },
+    { hash = 0x87660501, name = "Sessanta Nove Tee", pic = "crew_assets/outfits/drequan_28.jpg" },
+    { hash = 0x98114FA0, name = "Hoodie, Ski Mask", pic = "crew_assets/outfits/drequan_29.jpg" },
+    { hash = 0x836FC70B, name = "Print Shirt, Bucket Hat", pic = "crew_assets/outfits/drequan_30.jpg" },
+    { hash = 0xFF08A216, name = "Plaid Shirt, Red Cap", pic = "crew_assets/outfits/drequan_31.jpg" },
+    { hash = 0x85BAAAF3, name = "Varsity Jacket, Print Tee", pic = "crew_assets/outfits/drequan_32.jpg" },
+    { hash = 0xBD717782, name = "Scacha Shirt", pic = "crew_assets/outfits/drequan_33.jpg" },
+    { hash = 0x71EC1147, name = "Football Uniform", pic = "crew_assets/outfits/drequan_34.jpg" },
+    { hash = 0x7917BA1E, name = "Check Shirt, Bucket Hat", pic = "crew_assets/outfits/drequan_35.jpg" },
+    { hash = 0x8BD55F99, name = "Mint Shirt, Camo Pants", pic = "crew_assets/outfits/drequan_36.jpg" },
+}
+
+-- Karim's own outfits, in the game's order (previews shot in his room upstairs,
+-- brightened). Left out: 0x94CFE480 (its shot caught the wrong room).
+local KARIM_OUTFITS: { Outfit } = {
+    { hash = 0x31979DC0, name = "Guffy Hoodie, White Shades", pic = "crew_assets/outfits/karim_01.jpg" },
+    { hash = 0xD0E42614, name = "Zip Hoodie, Chain", pic = "crew_assets/outfits/karim_02.jpg" },
+    { hash = 0x7257E0F5, name = "Black Vest, Print Tee", pic = "crew_assets/outfits/karim_03.jpg" },
+    { hash = 0xCED00127, name = "Zip Hoodie, White Joggers", pic = "crew_assets/outfits/karim_04.jpg" },
+    { hash = 0x68B6B759, name = "Zip Hoodie, Tan Trousers", pic = "crew_assets/outfits/karim_05.jpg" },
+    { hash = 0x6A448F6A, name = "Zip Hoodie, Blue Print Tee", pic = "crew_assets/outfits/karim_06.jpg" },
+    { hash = 0x73003EB3, name = "Hood Up, Graphic Tee", pic = "crew_assets/outfits/karim_07.jpg" },
+    { hash = 0xF82D26C9, name = "Guffy Hoodie, Jeans", pic = "crew_assets/outfits/karim_08.jpg" },
+    { hash = 0xA89A206C, name = "Hood Up, White Joggers", pic = "crew_assets/outfits/karim_09.jpg" },
+    { hash = 0x0C44BE3B, name = "Grey Zip Hoodie", pic = "crew_assets/outfits/karim_10.jpg" },
+    { hash = 0x1FD3E559, name = "Grey Hoodie, Hood Up", pic = "crew_assets/outfits/karim_11.jpg" },
+    { hash = 0x85FE46DD, name = "Track Jacket, Plaid Shorts", pic = "crew_assets/outfits/karim_12.jpg" },
+    { hash = 0xD01C8E41, name = "Zip Hoodie, Cap", pic = "crew_assets/outfits/karim_13.jpg" },
+    { hash = 0xE69E4BE6, name = "Guffy Hoodie, White Joggers", pic = "crew_assets/outfits/karim_14.jpg" },
+    { hash = 0x16770DA5, name = "Zip Hoodie, Jeans", pic = "crew_assets/outfits/karim_15.jpg" },
+    { hash = 0xFDB84DD5, name = "Hood Up, Cap", pic = "crew_assets/outfits/karim_17.jpg" },
+    { hash = 0xEAC527EF, name = "Hood Up, Worn", pic = "crew_assets/outfits/karim_18.jpg" },
+    { hash = 0xDF1F7557, name = "Guffy Hoodie, Sunglasses", pic = "crew_assets/outfits/karim_19.jpg" },
+}
+
+-- Felipe's own outfits, in the game's order. Left out: 0x85FE46DD (same as the
+-- tactical vest).
+local FELIPE_OUTFITS: { Outfit } = {
+    { hash = 0xF20B421B, name = "White Tank, Gold Chain", pic = "crew_assets/outfits/felipe_01.jpg" },
+    { hash = 0xD0E42614, name = "Dirty Tank, Safety Glasses", pic = "crew_assets/outfits/felipe_02.jpg" },
+    { hash = 0x7257E0F5, name = "Black Tank, Coveralls", pic = "crew_assets/outfits/felipe_03.jpg" },
+    { hash = 0x6A448F6A, name = "White Long Sleeve", pic = "crew_assets/outfits/felipe_04.jpg" },
+    { hash = 0x94CFE480, name = "Tactical Vest", pic = "crew_assets/outfits/felipe_05.jpg" },
+    { hash = 0x8D3C3CE5, name = "Grey Tank, Beanie", pic = "crew_assets/outfits/felipe_07.jpg" },
+    { hash = 0xE69E4BE6, name = "Red Tee, Worn", pic = "crew_assets/outfits/felipe_08.jpg" },
+    { hash = 0x31979DC0, name = "White Tank", pic = "crew_assets/outfits/felipe_09.jpg" },
+    { hash = 0x04252B43, name = "Denim Coveralls, Beanie", pic = "crew_assets/outfits/felipe_10.jpg" },
+    { hash = 0x24881A84, name = "Dirty Tank, Work Gloves", pic = "crew_assets/outfits/felipe_11.jpg" },
+}
+
+-- Nicole's own outfits, in the game's order. Left out: 0xDC7E739B (same as the
+-- black tank with jeans), 0xF958AD94 and 0xE74C097B (bloodied, from a mission).
+local NICOLE_OUTFITS: { Outfit } = {
+    { hash = 0x31979DC0, name = "Black Tank, Jeans", pic = "crew_assets/outfits/nicole_01.jpg" },
+    { hash = 0x3F4D392B, name = "Black Cami, White Trousers", pic = "crew_assets/outfits/nicole_02.jpg" },
+    { hash = 0x6A448F6A, name = "Black Tank, Green Trousers", pic = "crew_assets/outfits/nicole_04.jpg" },
+    { hash = 0x94CFE480, name = "Burgundy Blazer", pic = "crew_assets/outfits/nicole_05.jpg" },
+    { hash = 0xCED00127, name = "Pink Sweater", pic = "crew_assets/outfits/nicole_06.jpg" },
+    { hash = 0x8D3C3CE5, name = "Blue Graphic Cami", pic = "crew_assets/outfits/nicole_07.jpg" },
+    { hash = 0x85FE46DD, name = "Burgundy Blazer, Neck Gaiter", pic = "crew_assets/outfits/nicole_08.jpg" },
+    { hash = 0x33C4226A, name = "Burgundy Blazer, Skull Mask", pic = "crew_assets/outfits/nicole_09.jpg" },
+    { hash = 0x2DF996D5, name = "Body Armor", pic = "crew_assets/outfits/nicole_10.jpg" },
+    { hash = 0x5BCA7276, name = "Body Armor, Skull Mask", pic = "crew_assets/outfits/nicole_11.jpg" },
+    { hash = 0xE69E4BE6, name = "Striped Shirt, Glasses", pic = "crew_assets/outfits/nicole_13.jpg" },
+    { hash = 0xD4CBA841, name = "Striped Shirt", pic = "crew_assets/outfits/nicole_15.jpg" },
+}
+
+-- Pilot Pete's own outfits, in the game's order. Left out: 0xD926AE95 (same as
+-- the striped tee).
+local PETE_OUTFITS: { Outfit } = {
+    { hash = 0x7257E0F5, name = "Field Jacket, Striped Tee", pic = "crew_assets/outfits/pete_01.jpg" },
+    { hash = 0xE6DF9CBB, name = "Field Jacket, Flight Headset", pic = "crew_assets/outfits/pete_02.jpg" },
+    { hash = 0x31979DC0, name = "Field Jacket, Red Tee", pic = "crew_assets/outfits/pete_04.jpg" },
+}
+
+-- Vicki's own outfits, in the game's order. Left out: 0x85D0DBB0 and 0x738AB724
+-- (topless dancer outfits).
+local VICKI_OUTFITS: { Outfit } = {
+    { hash = 0xC9754ACF, name = "Crop Top, Black Shorts", pic = "crew_assets/outfits/vicki_01.jpg" },
+    { hash = 0x31979DC0, name = "Crop Top, Pink Camo Shorts", pic = "crew_assets/outfits/vicki_02.jpg" },
+    { hash = 0x79468438, name = "Black Tank, Denim Shorts", pic = "crew_assets/outfits/vicki_03.jpg" },
+    { hash = 0x8E1D8774, name = "Delights Tank, Ripped Jeans", pic = "crew_assets/outfits/vicki_04.jpg" },
+    { hash = 0xFFDF7376, name = "Halter Top, Flannel", pic = "crew_assets/outfits/vicki_05.jpg" },
+    { hash = 0xB714260D, name = "Crop Top, Sunglasses", pic = "crew_assets/outfits/vicki_06.jpg" },
+    { hash = 0xB30DD3B8, name = "Delights Cabaret Tank", pic = "crew_assets/outfits/vicki_07.jpg" },
+    { hash = 0x7D0F2F8B, name = "Striped Dress", pic = "crew_assets/outfits/vicki_08.jpg" },
+    { hash = 0x3AA513A1, name = "Gingham Top, Bandana", pic = "crew_assets/outfits/vicki_09.jpg" },
+    { hash = 0xEE0086AE, name = "Black Tank, Long Hair", pic = "crew_assets/outfits/vicki_10.jpg" },
+    { hash = 0xC4B276E5, name = "Pink Tank, Bandana", pic = "crew_assets/outfits/vicki_11.jpg" },
+    { hash = 0x565770A3, name = "Black Bikini", pic = "crew_assets/outfits/vicki_12.jpg" },
+    { hash = 0x97FD0004, name = "Fishnet Stage Outfit", pic = "crew_assets/outfits/vicki_13.jpg" },
+}
+
+-- Cal's own outfits, in the game's order. Left out: 0x3B742860, 0xEE05907A,
+-- 0xDBCA9A97, 0x868F0281, 0xB10281DE and 0x1A23119C (same as another, at most
+-- the shoes differ), 0x4D781BC0 (its shot caught the wrong place) and
+-- 0xEED9C6E8 (grimy and bruised, from a mission).
+local CAL_OUTFITS: { Outfit } = {
+    { hash = 0x6CFA5CA3, name = "Pink Tee, Bucket Hat", pic = "crew_assets/outfits/cal_01.jpg" },
+    { hash = 0x20E55B83, name = "Shirtless, Jean Shorts", pic = "crew_assets/outfits/cal_02.jpg" },
+    { hash = 0x6DE7CD0B, name = "Video Games Tee, Print Cap", pic = "crew_assets/outfits/cal_03.jpg" },
+    { hash = 0x3DB09683, name = "Palm Shirt, Green Tee", pic = "crew_assets/outfits/cal_04.jpg" },
+    { hash = 0xD0527DE5, name = "Briefs, Glasses", pic = "crew_assets/outfits/cal_05.jpg" },
+    { hash = 0xDD8F9185, name = "Leaf Shirt, Bucket Hat", pic = "crew_assets/outfits/cal_06.jpg" },
+    { hash = 0x0F584DD6, name = "Floral Shirt, Tinted Glasses", pic = "crew_assets/outfits/cal_07.jpg" },
+    { hash = 0xF1A71274, name = "Floral Shirt, Cap Forward", pic = "crew_assets/outfits/cal_08.jpg" },
+    { hash = 0x32E2FF7E, name = "Geo Shirt, Cap", pic = "crew_assets/outfits/cal_09.jpg" },
+    { hash = 0x9FF80BDA, name = "Shirtless, Print Cap", pic = "crew_assets/outfits/cal_10.jpg" },
+    { hash = 0x01E836B3, name = "Open Floral Shirt, Bucket Hat", pic = "crew_assets/outfits/cal_11.jpg" },
+    { hash = 0xEF7591CE, name = "Shirtless, Bucket Hat", pic = "crew_assets/outfits/cal_12.jpg" },
+    { hash = 0x7F94152F, name = "Leaf Shirt, Pink Tee", pic = "crew_assets/outfits/cal_13.jpg" },
+    { hash = 0x5DBB021C, name = "Shirtless, Sweatpants", pic = "crew_assets/outfits/cal_14.jpg" },
+    { hash = 0x51E9128A, name = "Green Tee, Print Cap", pic = "crew_assets/outfits/cal_17.jpg" },
+    { hash = 0x67D73E66, name = "Swim Trunks, Bucket Hat", pic = "crew_assets/outfits/cal_18.jpg" },
+    { hash = 0x5B36373C, name = "Leaf Shirt", pic = "crew_assets/outfits/cal_19.jpg" },
+    { hash = 0x6A91A1AC, name = "Brian's Boats Tee, Print Cap", pic = "crew_assets/outfits/cal_20.jpg" },
+    { hash = 0x7EE5910B, name = "Palm Shirt", pic = "crew_assets/outfits/cal_21.jpg" },
+    { hash = 0x3BCB0AD3, name = "Palm Shirt, Red Beanie", pic = "crew_assets/outfits/cal_22.jpg" },
+    { hash = 0xB8CE0993, name = "Open Floral Shirt, Shades", pic = "crew_assets/outfits/cal_23.jpg" },
+    { hash = 0x37172290, name = "Swim Trunks, Cap", pic = "crew_assets/outfits/cal_24.jpg" },
+    { hash = 0x8C7CCD5A, name = "Video Games Tee, Glasses", pic = "crew_assets/outfits/cal_25.jpg" },
+    { hash = 0x5507DE71, name = "Pink Tee, Black Shorts", pic = "crew_assets/outfits/cal_26.jpg" },
+    { hash = 0x633E7ADE, name = "Geo Shirt", pic = "crew_assets/outfits/cal_27.jpg" },
+    { hash = 0x6FA4A434, name = "Brian's Boats Tee, Cap", pic = "crew_assets/outfits/cal_28.jpg" },
+    { hash = 0xD284EF92, name = "Field Jacket", pic = "crew_assets/outfits/cal_30.jpg" },
+    { hash = 0xFF08E113, name = "Open Floral Shirt, Cap", pic = "crew_assets/outfits/cal_31.jpg" },
+    { hash = 0x5DC5A2CD, name = "Interland Tee", pic = "crew_assets/outfits/cal_33.jpg" },
+    { hash = 0x5D364DA9, name = "Palm Shirt, Tank Top", pic = "crew_assets/outfits/cal_35.jpg" },
+    { hash = 0xA316596C, name = "Tank Top", pic = "crew_assets/outfits/cal_36.jpg" },
+    { hash = 0xB0A07480, name = "Briefs", pic = "crew_assets/outfits/cal_37.jpg" },
+    { hash = 0x12582396, name = "Floral Shirt, Cap", pic = "crew_assets/outfits/cal_38.jpg" },
+    { hash = 0xEEC80DED, name = "Field Jacket, Bucket Hat", pic = "crew_assets/outfits/cal_40.jpg" },
+    { hash = 0x61751318, name = "Pink Tee, Cap", pic = "crew_assets/outfits/cal_41.jpg" },
+    { hash = 0x35BDFA7E, name = "Pink Tee, Cap, Glasses", pic = "crew_assets/outfits/cal_42.jpg" },
+    { hash = 0xA02F62D0, name = "Floral Shirt, Aviators", pic = "crew_assets/outfits/cal_43.jpg" },
 }
 
 local CREW: { Member } = {
@@ -169,17 +333,26 @@ local CREW: { Member } = {
       bio="Keeps everyone on the same channel. Find her upstairs near the planning table.",
       face="crew_assets/andrea_face.png", outfits=ANDREA_OUTFITS },
     { id="karim", name="Karim", model="cs_karim", him="him", role="Tech specialist",
-      bio="Usually upstairs, keeping an eye on the crew's equipment." },
+      bio="Usually upstairs, keeping an eye on the crew's equipment.",
+      face="crew_assets/karim_face.png", outfits=KARIM_OUTFITS },
     { id="pete", name="Pilot Pete", model="cs_pilot_pete", him="him", role="Pilot",
-      bio="An old friend of Brian's. Use the waypoint to find him." },
+      bio="An old friend of Brian's. Use the waypoint to find him.",
+      face="crew_assets/pete_face.png", outfits=PETE_OUTFITS },
     { id="vicki", name="Vicki", model="cs_vicki", him="her", role="Port Gellhorn contact",
-      bio="Knows Port Gellhorn inside out. Meet her at Delights." },
+      bio="Knows Port Gellhorn inside out. Meet her at Delights.",
+      face="crew_assets/vicki_face.png", outfits=VICKI_OUTFITS },
     { id="felipe", name="Felipe", model="cs_felipe", him="him", role="Driver",
-      bio="The crew's regular driver. Find him on the ground floor." },
+      bio="The crew's regular driver. Find him on the ground floor.",
+      face="crew_assets/felipe_face.png", outfits=FELIPE_OUTFITS },
     { id="nicole", name="Nicole", model="cs_nicole", him="her", role="Safe specialist",
-      bio="A steady hand under pressure. Meet her upstairs." },
+      bio="A steady hand under pressure. Meet her upstairs.",
+      face="crew_assets/nicole_face.png", outfits=NICOLE_OUTFITS },
     { id="drequan", name="Dre'Quan", model="cs_drequan", him="him", role="Record producer",
-      bio="Runs a record label. Use the waypoint to find him." },
+      bio="Runs a record label. Use the waypoint to find him.",
+      face="crew_assets/drequan_face.png", outfits=DREQUAN_OUTFITS },
+    { id="cal", name="Cal", model="cs_cal", him="him", role="Lookout",
+      bio="Jason's buddy. Would rather stay home with a beer and the police scanner, but he always hears it first. Find him at the Rusty Anchor.",
+      face="crew_assets/cal_face.png", outfits=CAL_OUTFITS },
 }
 
 -- Natives (signatures as used by VISE's libs, or from ragetools/vi-natives) -----
@@ -297,7 +470,7 @@ type Phase = "home" | "called" | "spawning" | "coming" | "with_you" | "leaving" 
 
 type Live = {
     job: string?, peer: string?, step: number?, jobCheck: number?,
-    greeted: boolean?, confirmed: boolean?,
+    greeted: boolean?, confirmed: boolean?, jobFrom: Pos?, jobStart: number?, returning: boolean?,
     worldSite: string?,
     hqPending: boolean?,
     hqSlot: number?,
@@ -324,6 +497,7 @@ type Live = {
     partner_follow: boolean?, -- on the follow-and-converse task (Lucia's)
     follow_check_s: number?,
     enter_retry_s: number?, -- before sending them to your car again
+    seat: number?, seat_veh: string?, -- the seat they have in the car you're in
     leave_wait_s: number?, -- before telling them to get out after you
     weapons: { main: string, side: string }?, -- what they were given this time
     outfit_req: string?, -- an outfit request waiting to load, then put on them
@@ -390,12 +564,14 @@ end
 local delightsSpot={-6374.35303,3580.34326,6.73862,2.36227}
 local peteSpot={-2750.23022,-4259.73926,1.32830,5.03300}
 local dreSpot={-691.25018,1203.95813,5.68473,2.52705}
+local calSpot={-2256.35059,-5270.11963,3.98867,0.03875} -- the Rusty Anchor
 local function away_from_hq(l: Live): boolean
-    return l.m.id=="brian" or l.m.id=="vicki" or l.m.id=="pete" or l.m.id=="drequan"
+    return l.m.id=="brian" or l.m.id=="vicki" or l.m.id=="pete" or l.m.id=="drequan" or l.m.id=="cal"
 end
 local function mark_resident(l: Live)
     local spot=if l.m.id=="vicki" then delightsSpot elseif l.m.id=="pete" then peteSpot
-        elseif l.m.id=="drequan" then dreSpot else Brian.spot(Brian.location(l))
+        elseif l.m.id=="drequan" then dreSpot elseif l.m.id=="cal" then calSpot
+        else Brian.spot(Brian.location(l))
     local ok=WorldNav.set_waypoint(spot[1],spot[2],spot[3])
     GameUI.hint("Crew",if ok then "Waypoint set for "..l.m.name.."." else "Waypoint unavailable.",2)
     log(l.m.name.." waypoint".." "..tostring(ok))
@@ -750,8 +926,10 @@ local function join(l: Live, ped: string)
     local t0 = vise.perf.now_ms()
     local me = player_ped()
     l.ped = ped
+    -- Always the picked outfit, the first one included: a model's own default
+    -- look can be anything (Cal's is his underwear).
     local pick = outfit_index(l)
-    if pick > 1 and l.m.outfits ~= nil then
+    if l.m.outfits ~= nil and l.m.outfits[pick] ~= nil then
         dress(l, l.m.outfits[pick].hash)
     end
     ViseHelpers.set_ped_relationship_group_hash(ped, COMPANION_GROUP)
@@ -953,14 +1131,30 @@ local function same_entity(a: string?, b: string?): boolean
     return a ~= nil and b ~= nil and a == b
 end
 
-local function free_passenger_seat(veh: string, me: string): number?
+-- Each rider gets a seat of their own in this car and keeps it: picking "the
+-- first free seat" each time sent two of them to the same one, and the loser was
+-- re-sent elsewhere, climbing out and shuffling round until everyone settled.
+local function free_passenger_seat(l: Live, veh: string, me: string): number?
     local ok_t, my_seat = call("PED::GET_SEAT_PED_IS_TRYING_TO_ENTER", "h->i32", me)
-    for _, seat in PASSENGER_SEATS do
-        if not (ok_t and my_seat == seat) then
-            local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", veh, seat)
-            if ok and free == true then
-                return seat
+    local function taken(seat: number): boolean
+        if ok_t and my_seat == seat then
+            return true
+        end
+        for _, other in crew do
+            if other ~= l and other.seat == seat and same_entity(other.seat_veh, veh)
+                and other.phase == "with_you" and other.ped ~= nil and exists(other.ped) then
+                return true -- someone else's, even while they're still walking to it
             end
+        end
+        local ok, free = call("VEHICLE::IS_VEHICLE_SEAT_FREE", "h,i32->b", veh, seat)
+        return not (ok and free == true)
+    end
+    if l.seat ~= nil and same_entity(l.seat_veh, veh) and not taken(l.seat) then
+        return l.seat
+    end
+    for _, seat in PASSENGER_SEATS do
+        if not taken(seat) then
+            return seat
         end
     end
     return nil
@@ -978,13 +1172,22 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
         if theirs ~= nil then
             return true -- still getting out of another car; next check
         end
+        if l.seat ~= nil and same_entity(l.seat_veh, mine) then
+            -- Already on the way to their own seat: leave them to it.
+            local ok_s, going = call("PED::GET_SEAT_PED_IS_TRYING_TO_ENTER", "h->i32", ped)
+            if ok_s and going == l.seat then
+                return true
+            end
+        end
         if (l.enter_retry_s or 0) > 0 then
             return true
         end
-        local seat = free_passenger_seat(mine, me)
+        local seat = free_passenger_seat(l, mine, me)
         if seat == nil then
+            l.seat, l.seat_veh = nil, nil
             return false -- no room: they stay on foot with you
         end
+        l.seat, l.seat_veh = seat, mine
         call("TASK::TASK_ENTER_VEHICLE", "h,h,i32,i32,f32,i32->", ped, mine, ENTER_TIMEOUT_MS, seat,
             ENTER_RUN, ENTER_RESUME_IF_INTERRUPTED)
         l.enter_retry_s = 3.0
@@ -1002,6 +1205,7 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
         return true
     end
     l.leave_wait_s = nil
+    l.seat, l.seat_veh = nil, nil
     return false
 end
 
@@ -1175,6 +1379,7 @@ local function status_text(l: Live): string
     end
     if l.m.id=="pete" or l.m.id=="drequan" then return "At his usual spot" end
     if l.m.id=="vicki" then return "At Delights" end
+    if l.m.id=="cal" then return "At the Rusty Anchor" end
     return if l.ped ~= nil then "At the hideout" else "Available"
 end
 
@@ -1476,8 +1681,45 @@ local function cap(c: number, face: string?): number
     return Draw.cap_size(c, face or "plain")
 end
 
+-- Portraits stay loaded (they're on the list page together). One that didn't
+-- load (out of picture memory) is tried again after the outfit previews are let
+-- go, not left as a letter. Same names as the kit gives them, so the ones
+-- already loaded are found again.
+local faces: { [string]: { key: string, name: string } } = {}
+local face_retry: { [string]: number } = {}
+local face_logged: { [string]: boolean } = {}
+local release_previews_now: () -> () = function() end
+local function face_pic(path: string): { key: string, name: string }?
+    local f = faces[path]
+    if f ~= nil then
+        return f
+    end
+    local now = vise.time.clock()
+    if now < (face_retry[path] or 0) then
+        return nil
+    end
+    local g = (vise :: any).gameui
+    if type(g) ~= "table" or type(g.picture_load) ~= "function" then
+        return nil
+    end
+    local name = "ui_kit_" .. string.gsub(path, "[^%w]", "_")
+    local ok, key, why = pcall(g.picture_load, path, name)
+    if ok and type(key) == "string" then
+        f = { key = key, name = name }
+        faces[path] = f
+        return f
+    end
+    face_retry[path] = now + 0.5
+    release_previews_now()
+    if not face_logged[path] then
+        face_logged[path] = true
+        log("portrait " .. path .. " not loaded: " .. tostring(if ok then why else key) .. "; trying again")
+    end
+    return nil
+end
+
 local function avatar(l: Live, cx: number, cy: number, d: number)
-    local face = if l.m.face ~= nil then Draw.picture(l.m.face) else nil
+    local face = if l.m.face ~= nil then face_pic(l.m.face) else nil
     if face ~= nil then
         Draw.shape("circle", cx - d / 2, cy - d / 2, d, d, C.line)
         Draw.image(face, cx - d / 2, cy - d / 2, d, d)
@@ -1565,12 +1807,14 @@ local function draw_card(l: Live, x: number, y: number, w: number, h: number, pa
     -- bio
     local by = sy + ph + h * 0.04
     local bio=l.m.bio
-    if away_from_hq(l) and l.phase=="home" and not on_mission() then
-        if l.m.id=="brian" then bio="9 AM to 6 PM at the marina. Back home in the yard after his shift." end
-        UI.text("Down  /  Set waypoint",x+w/2,by+h*0.135,{size=cap(small),color=C.text,align="center",capline=true})
-    end
-    UI.text(bio, x + pad, by, { size = cap(small), color = C.muted, wrap = w - pad * 2, capline = true,
+    local away=away_from_hq(l) and l.phase=="home" and not on_mission()
+    if away and l.m.id=="brian" then bio="9 AM to 6 PM at the marina. Back home in the yard after his shift." end
+    local _, bio_h = UI.text(bio, x + pad, by, { size = cap(small), color = C.muted, wrap = w - pad * 2, capline = true,
         line_gap = small * 0.5 })
+    if away then
+        -- Under the bio, however many lines it runs to.
+        UI.text("Down  /  Set waypoint",x+w/2,by+bio_h+h*0.04,{size=cap(small),color=C.text,align="center",capline=true})
+    end
     -- the button (or why there's none)
     local label, why = card_action(l)
     local bh = h * 0.085
@@ -1602,13 +1846,16 @@ local function draw_status_bar(w: number, bar: number, pad: number)
     local _ = w
 end
 
--- Outfit pictures. VISE holds about 16 MB of pictures in all and the kit's font
--- atlas takes 8 of it, so only the picked outfit's picture and its neighbours'
--- are kept (675 KB each), loaded one a frame; the rest are let go once unused.
+-- Outfit pictures. VISE holds about 16 MB of pictures in all; the kit's font
+-- atlas takes 8 of it and the portraits 2.6, so only the picked outfit's
+-- picture is kept (675 KB); the rest are let go once unused.
 local PREVIEW_KEEP_S = 0.5
 type Preview = { key: string, name: string, used: number }
 local previews: { [string]: Preview } = {}
-local preview_failed: { [string]: boolean } = {}
+-- A picture that didn't load is tried again a moment later (after making room),
+-- not left grey until the app closes.
+local preview_failed: { [string]: number } = {}
+local preview_logged: { [string]: boolean } = {}
 
 local function release_preview(path: string)
     local p = previews[path]
@@ -1626,13 +1873,21 @@ local function release_previews()
     for path in previews do
         release_preview(path)
     end
+    table.clear(face_retry)
     table.clear(preview_failed) -- tried again next time
+    table.clear(preview_logged)
+end
+
+release_previews_now = function()
+    for path in previews do
+        release_preview(path)
+    end
 end
 
 -- Loads (when it may) and returns the picture at `path`.
 local function preview(path: string, may_load: boolean): Preview?
     local p = previews[path]
-    if p == nil and may_load and not preview_failed[path] then
+    if p == nil and may_load and vise.time.clock() >= (preview_failed[path] or 0) then
         local g = (vise :: any).gameui
         local name = "crew_" .. string.gsub(path, "[^%w]", "_")
         local ok, key, why = pcall(g.picture_load, path, name)
@@ -1640,8 +1895,11 @@ local function preview(path: string, may_load: boolean): Preview?
             p = { key = key, name = name, used = 0 }
             previews[path] = p
         else
-            preview_failed[path] = true
-            log("picture " .. path .. " not loaded: " .. tostring(if ok then why else key))
+            preview_failed[path] = vise.time.clock() + 0.4
+            if not preview_logged[path] then
+                preview_logged[path] = true
+                log("picture " .. path .. " not loaded: " .. tostring(if ok then why else key) .. "; trying again")
+            end
         end
     end
     return p
@@ -1652,7 +1910,9 @@ local function tend_previews(list: { Outfit }, sel: number)
     local now = vise.time.clock()
     local loaded_one = false
     local n = #list
-    for _, d in { 0, 1, -1 } do
+    -- Only the one on screen: with the font atlas and the portraits there's no
+    -- room for its neighbours too.
+    for _, d in { 0 } do
         local o = list[((sel - 1 + d) % n) + 1]
         if o ~= nil and o.pic ~= nil then
             local pic = o.pic :: string
@@ -1663,6 +1923,15 @@ local function tend_previews(list: { Outfit }, sel: number)
                 if not had then
                     loaded_one = true
                 end
+            elseif d == 0 then
+                -- The one on screen couldn't load: let every other preview go to
+                -- make room, and don't fetch the neighbours until it's in.
+                for path in previews do
+                    if path ~= pic then
+                        release_preview(path)
+                    end
+                end
+                break
             end
         end
     end
@@ -2124,99 +2393,7 @@ watch_frames = function(_dt: number)
     end
 end
 
--- Lock-on test (temporary): what the lock-on calls report for the crew member
--- with you, whether an interaction group on them joins their lock-on menu
--- ("DRIVE (group)"), and the game's own prompt shown while you're locked on
--- to them ("DRIVE (prompt)").
-local PLAIN_DEFINITION = -2042207417 -- 0x86466347 as i32
-local GROUP_DEFS: { number } = {
-    0x03AF42CA, 0x044DECA3, 0x074C3E53, 0x0C51E826, 0x125D3A62, 0x1E746A1C, 0x2D9DE40C,
-    0x375AE56D, 0x40D33625, 0x54E757F4, 0x61FC3952, 0x797C52B2, 0x7D2E843C, 0xA56AF926,
-    0xAF7C55A7, 0xB45525E9, 0xC0DF1040, 0xDC033AC1, 0xE9046CE3, 0xFDFA9A08,
-}
-local lt = { ped = nil :: string?, groups = {} :: { any }, group = 0, option = 0, prompt = nil :: number?,
-    last = "", poll_s = 0 }
-
-local function words(text: string): buffer
-    local b = buffer.create(#text + 1)
-    buffer.writestring(b, 0, text)
-    return b
-end
-
-local function my_player(): any
-    local ok, id = call("PLAYER::PLAYER_ID", "->u64")
-    return if ok then id else nil
-end
-
-local function interaction_target(pid: any, a: boolean, b: boolean): string?
-    local out = buffer.create(0x30)
-    local ok, got = call("PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY", "u64,sbuf,b,b->b", pid, out, a, b)
-    if not ok or got ~= true then return nil end
-    return buffer.readstring(out, 8, 16)
-end
-
-lockon_test_end = function()
-    for _, g in lt.groups do
-        call("PLAYER::_UNREGISTER_INTERACTION_GROUP", "i32->", g.gid)
-    end
-    lt.groups = {}
-    if lt.prompt ~= nil then Prompt.remove(lt.prompt) end
-    lt.ped, lt.group, lt.option, lt.prompt = nil, 0, 0, nil
-end
-
-local function lockon_test(dt: number)
-    local who: Live? = nil
-    for _, l in crew do
-        if l.phase == "with_you" and l.ped ~= nil then who = l end
-    end
-    if who == nil then
-        if lt.ped ~= nil then lockon_test_end() end
-        return
-    end
-    local ped = who.ped :: string
-    if lt.ped ~= ped then
-        lockon_test_end()
-        lt.ped = ped
-        log("lock-on test: watching for you locking on to " .. who.m.id)
-    end
-    for _, g in lt.groups do
-        if g.opt ~= 0 then
-            local okc, done = call("PLAYER::_GET_HAS_INTERACTION_BEEN_COMPLETED", "i32->b", g.opt)
-            if okc and done == true then log("lock-on test: DRIVE g" .. g.n .. " PRESSED") end
-        end
-    end
-    if lt.prompt ~= nil and Prompt.pressed(lt.prompt) then
-        log("lock-on test: DRIVE PRESSED")
-    end
-    lt.poll_s -= dt
-    if lt.poll_s > 0 then return end
-    lt.poll_s = 0.2
-    local pid = my_player()
-    if pid == nil then return end
-    local t_ff = interaction_target(pid, false, false)
-    local t_tf = interaction_target(pid, true, false)
-    local t_ft = interaction_target(pid, false, true)
-    local okt, aimed = call("PLAYER::IS_PLAYER_TARGETTING_ENTITY", "u64,h,b->b", pid, ped, false)
-    local function tag(t: string?): string
-        if t == nil then return "none" end
-        return if t == ped then "THEM" else "someone"
-    end
-    local state = string.format("ff %s, tf %s, ft %s, targetting %s", tag(t_ff), tag(t_tf), tag(t_ft),
-        if okt then tostring(aimed) else "?")
-    if state ~= lt.last then
-        lt.last = state
-        log("lock-on test: " .. state)
-    end
-    local on_them = okt and aimed == true
-    if on_them and lt.prompt == nil then
-        local id, why = Prompt.on(ped, "DRIVE", 0, 0, 0)
-        lt.prompt = id
-        if id == nil then log("lock-on test: prompt failed: " .. tostring(why)) end
-    elseif not on_them and lt.prompt ~= nil then
-        Prompt.remove(lt.prompt)
-        lt.prompt = nil
-    end
-end
+lockon_test_end = function() end
 
 -- Outfits ------------------------------------------------------------------------------------
 -- VISE::_REQUEST_MODEL_OUTFIT asks the game to load one of the model's own
@@ -2281,6 +2458,7 @@ local hqSpots: {[string]: {number}} = {
     karim = {-340.12613,1674.98999,5.25228,2.59175},
     pete = peteSpot,
     drequan = dreSpot,
+    cal = calSpot,
     vicki = delightsSpot,
     felipe = {-341.34958,1683.16943,2.17851,2.41258},
     nicole = {-335.0,1674.35,5.25,1.65},
@@ -2293,6 +2471,7 @@ local stops: {[string]: {number}} = {
     andrea = {-335.03247,1680.48279, -335.40747,1678.53423, 9},
     karim  = {-340.12613,1677.08999, -338.87613,1674.98999, 16},
     drequan = {-689.00018,1203.95813, -691.25018,1201.70813, 21},
+    cal    = {-2256.35059,-5270.11963, -2256.35059,-5270.11963, 7}, -- stays at the bar
     pete   = {-2746.23022,-4259.73926, -2754.23022,-4259.73926, 12},
     vicki  = {-6372.10303,3580.34326, -6374.35303,3582.59326, 19},
     felipe = {-343.29814,1682.04443, -341.34958,1680.16943, 26},
@@ -2316,11 +2495,18 @@ local function stop_walk(l: Live,now: number,pause: number)
     if l.hqStart then
         log(string.format("HQ %s travel %.2f m",l.m.id,l.hqTravel or 0))
     end
-    l.hqUntil,l.hqStart,l.hqLast=nil,nil,nil
+    l.hqUntil,l.hqStart,l.hqLast,l.returning=nil,nil,nil,nil
     l.hqResume=now+pause
 end
 
 local activities={}
+-- How far every crew member looks for the game's own placed scenario points
+-- (a bar lean, a wall to smoke against...). They walk there on the navmesh.
+local SEARCH_RADIUS=20
+function activities.still(ped: string): boolean
+    local ok,speed=call("ENTITY::GET_ENTITY_SPEED","h->f32",ped)
+    return ok and type(speed)=="number" and speed<0.15
+end
 function activities.walkTo(ped: string,x: number,y: number,z: number): boolean
     local ok=call("TASK::TASK_GO_TO_COORD_ANY_MEANS","h,v3,f32,h,b,u32,f32->",
         ped,x,y,z,1.0,string.rep("\0",16),false,0,0.0)
@@ -2331,7 +2517,7 @@ function activities.face(ped: string,p: Pos)
 end
 function activities.finish(l: Live,now: number)
     if l.ped then NpcDirector.clear_tasks(l.ped,false) end
-    l.job,l.peer,l.hqUntil,l.jobCheck=nil,nil,nil,nil
+    l.job,l.peer,l.hqUntil,l.jobCheck,l.jobFrom,l.jobStart=nil,nil,nil,nil,nil,nil
     l.hqResume=now+0.5
 end
 function activities.visit(l: Live,ped: string,at: Pos,now: number): boolean
@@ -2394,12 +2580,23 @@ function activities.tick(l: Live,ped: string,at: Pos,here: Pos,minute: number,no
                 l.job="visit"
             end
         elseif l.job=="scenario" and now>=(l.jobCheck or 0) then
+            -- IS_PED_USING_ANY_SCENARIO is always false in this build, so judge by
+            -- the walk: still on the way, arrived somewhere, or never set off.
             local ok,active=call("PED::IS_PED_USING_ANY_SCENARIO","h->b",ped)
-            if not ok or not active then
-                activities.finish(l,now)
-            else
-                if not l.confirmed then log("HQ activity started "..l.m.id) l.confirmed=true end
+            local from=l.jobFrom or at
+            local moved=math.sqrt((at.x-from.x)^2+(at.y-from.y)^2)
+            local still=activities.still(ped)
+            if l.confirmed then
                 l.jobCheck=now+2
+            elseif (ok and active) or (moved>0.7 and still) then
+                log(string.format("HQ activity started %s, %.1f m away at %.2f, %.2f",l.m.id,moved,at.x,at.y))
+                l.confirmed=true
+                l.hqUntil=now+25+math.random()*25
+                l.jobCheck=now+2
+            elseif not still and now-(l.jobStart or now)<30 then
+                l.jobCheck=now+1
+            else
+                activities.finish(l,now)
             end
         end
         return true
@@ -2411,13 +2608,14 @@ function activities.tick(l: Live,ped: string,at: Pos,here: Pos,minute: number,no
     l.step=n+1
     local action=n%6
     if action==0 or action==3 then return false end
-    if action==1 or (site and action==4) then
+    -- Placed points twice per cycle of six: they look for new spots often.
+    if action==1 or action==5 or (site and action==4) then
         -- Non-warping task. Verify a point was actually available after approach.
         local ok=call("TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD","h,v3,f32,i32,b,b,b,b->",
-            ped,at.x,at.y,at.z-0.9,if site=="marina" then 5 elseif site then 3 else 1.7,
-            18000,false,false,false,false)
+            ped,at.x,at.y,at.z-0.9,SEARCH_RADIUS,60000,false,false,false,false)
         if ok then
-            l.job,l.jobCheck,l.hqUntil,l.confirmed="scenario",now+(if site then 6 else 4),now+20,false
+            l.job,l.jobCheck,l.hqUntil,l.confirmed="scenario",now+4,now+60,false
+            l.jobFrom,l.jobStart=at,now
             return true
         end
     elseif not site and action==4 and activities.visit(l,ped,at,now) then
@@ -2449,8 +2647,9 @@ local function routine(l: Live,at: Pos,minute: number,now: number,here: Pos)
     local inAisle=id=="karim" and at.x>=-340.75 and at.x<=-338.5 and at.y>=1674.55
         and at.y<=1677.55 and (at.x<=-339.45 or at.y<=1675.45)
     local inRack=not away_from_hq(l) and upstairs and at.x < -337.78 and at.y > 1674.47 and not inAisle
-    local outside=math.abs(at.z-home[3]-1)>0.85 or
-        (at.x-home[1])^2+(at.y-home[2])^2>(if upstairs then 2.8 else 4.6)^2
+    local area=if l.job=="scenario" then SEARCH_RADIUS+2 elseif upstairs then 2.8 else 4.6
+    -- Any floor is fine: they take the stairs to a placed point and back.
+    local outside=(at.x-home[1])^2+(at.y-home[2])^2>area^2
     if activities.tick(l,ped,at,here,minute,now,outside or inRack) then return end
     if l.hqUntil then
         if l.hqLast then
@@ -2460,14 +2659,23 @@ local function routine(l: Live,at: Pos,minute: number,now: number,here: Pos)
                 l.hqLast=at
             end
         end
-        if outside or inRack or now>=l.hqUntil then
+        local back=l.returning and not outside and not inRack
+        if back or (not l.returning and (outside or inRack)) or now>=l.hqUntil then
             stop_walk(l,now,(if night then 8 else 2)+seed%4)
         end
         return
     end
     if now<(l.hqResume or 0) then return end
     if outside or inRack then
-        if not on_screen(ped) then despawn(l) l.hqRetry=now_s()+1 end
+        -- Out of their area (after a placed point further off): walk back in
+        -- view, or quietly put back out of view.
+        if not on_screen(ped) then
+            despawn(l) l.hqRetry=now_s()+1
+        elseif activities.walkTo(ped,home[1],home[2],home[3]) then
+            l.returning,l.hqStart,l.hqLast,l.hqTravel,l.hqUntil=true,at,at,0,now+20
+        else
+            l.hqResume=now+3
+        end
         return
     end
     -- Use the scheduled stop, or the farther marked stop if already there.
@@ -2482,6 +2690,209 @@ local function routine(l: Live,at: Pos,minute: number,now: number,here: Pos)
         l.hqUntil=now+5+seed%3
     else
         l.hqResume=now+6
+    end
+end
+
+-- Cal's evening at the Rusty Anchor: he moves between a few places at the bar
+-- and settles into the game's own ambient scenarios there (this game's names,
+-- not GTA V's). Front leans only where marked at the counter; sitting and
+-- leaning back don't work here. He walks, turns to face the bar, then settles.
+local HANG_STAND = { "stand_smoke", "stand_smoke_drunk", "stand_drink_drunk", "stand_cellphone",
+    "stand_armscrossed", "stand_wait", "stand_generic", "stand_cheer_drink" }
+local HANG_BAR = { "lean_bar_front", "lean_bar_front_drink_drunk" }
+type HangPlace = { x: number, y: number, h: number, lean: { string }? }
+local HANG_PLACES: { [string]: { HangPlace } } = {
+    cal = {
+        { x = -2256.35, y = -5270.12, h = 0.03875 }, -- his spot
+        { x = -2257.78, y = -5270.13, h = 0.4, lean = HANG_BAR }, -- the bar
+        { x = -2255.54, y = -5266.44, h = 1.3, lean = HANG_BAR }, -- the bar, far end
+        { x = -2260.74, y = -5266.44, h = 5.9, lean = { "lean_counter" } }, -- the counter
+    },
+}
+type HangState = { ped: string, place: number, state: string, till: number, act: string?, started: number,
+    from: Pos?, tries: number? }
+local hang: { [Live]: HangState } = {}
+local HANG_SEARCH = SEARCH_RADIUS -- metres around a spot to look for the game's placed points
+-- The script host starts every load on the same random sequence: seed it.
+math.randomseed(math.floor(vise.perf.now_ms()) % 2147483647)
+local Hangout = {}
+
+-- Walk over to the spot (TASK_FOLLOW_NAV_MESH_TO_COORD faults in this build: don't).
+local function hang_walk(s: HangState, ped: string, p: HangPlace, z: number, now: number)
+    activities.walkTo(ped, p.x, p.y, z)
+    s.state, s.started = "walk", now
+end
+
+function Hangout.reset(l: Live)
+    hang[l] = nil
+end
+
+local function hang_still(ped: string): boolean
+    local ok, speed = call("ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
+    return ok and type(speed) == "number" and speed < 0.15
+end
+
+local function hang_pick(list: { string }, not_this: string?): string
+    local pick = list[math.random(#list)]
+    if pick == not_this and #list > 1 then
+        pick = list[math.random(#list)]
+    end
+    return pick
+end
+
+-- Next place: any other one the player isn't standing on.
+local function hang_next(places: { HangPlace }, from: number, here: Pos): number
+    local options = {}
+    for i, p in places do
+        if i ~= from and (p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 > 1.1 ^ 2 then
+            table.insert(options, i)
+        end
+    end
+    return if #options > 0 then options[math.random(#options)] else from
+end
+
+local function hang_settle(s: HangState, ped: string, at: Pos, p: HangPlace?, now: number)
+    local name: string
+    if p ~= nil then
+        -- The last few centimetres and the facing, under the scenario's own blend in.
+        -- Same height he stands at now: lower drops him through the floor.
+        ViseHelpers.teleport_entity(ped, p.x, p.y, at.z, p.h)
+        name = if p.lean ~= nil and math.random() < 0.7 then hang_pick(p.lean :: { string }, s.act)
+            else hang_pick(HANG_STAND, s.act)
+    else
+        name = hang_pick(HANG_STAND, s.act)
+    end
+    NpcDirector.set_scenario(ped, bit32.band(vise.joaat(name), 0xFFFFFFFF), { keep_blocking = true })
+    s.state, s.act, s.started, s.till = "act", name, now, now + 25 + math.random() * 30
+    log(string.format("hangout: %s %s%s", s.act or "?", if p ~= nil then "at place " .. s.place else "where he stands",
+        ""))
+end
+
+function Hangout.tick(l: Live, at: Pos, here: Pos, now: number)
+    local ped = l.ped
+    local places = HANG_PLACES[l.m.id]
+    if ped == nil or places == nil or l.hqCheck then
+        return
+    end
+    local s = hang[l]
+    if s == nil or s.ped ~= ped then
+        local near, best = 1, math.huge
+        for i, p in places do
+            local d = (p.x - at.x) ^ 2 + (p.y - at.y) ^ 2
+            if d < best then
+                near, best = i, d
+            end
+        end
+        s = { ped = ped, place = near, state = "turn", till = now + 0.5, started = now }
+        hang[l] = s
+    end
+    local place = places[s.place]
+    -- Never let him wander off: out of sight he's put back, in sight he walks back.
+    local home = places[1]
+    if (at.x - home.x) ^ 2 + (at.y - home.y) ^ 2 > (HANG_SEARCH + 2) ^ 2 then
+        if s.state ~= "return" then
+            log(string.format("hangout: %s strayed to %.1f, %.1f, %.1f", l.m.id, at.x, at.y, at.z))
+        end
+        if not on_screen(ped) then
+            hang[l] = nil
+            despawn(l)
+            l.hqRetry = now_s() + 1
+        elseif s.state ~= "return" then
+            s.place = 1
+            hang_walk(s, ped, home, here.z, now)
+            s.state = "return"
+        end
+        return
+    end
+    if s.state == "return" then
+        s.state = "walk"
+    end
+    local d = distance(at, here)
+    local talking = talk.owner == l and talk.wait > 0
+    if s.state == "walk" and (d < 1.8 or talking) then
+        -- Someone came up to him on his way across: stop and look at them.
+        NpcDirector.clear_tasks(ped, false)
+        activities.face(ped, here)
+        s.state, s.till = "greet", now + 6
+        return
+    end
+    if s.state == "greet" then
+        if d < 3 or talking then
+            s.till = math.max(s.till, now + 1.5)
+        end
+        if now >= s.till then
+            hang_walk(s, ped, place, at.z, now)
+        end
+        return
+    end
+    if s.state == "walk" then
+        local left = (place.x - at.x) ^ 2 + (place.y - at.y) ^ 2
+        if left < 0.3 ^ 2 or (left < 0.8 ^ 2 and now - s.started > 4 and hang_still(ped)) then
+            NpcDirector.clear_tasks(ped, false)
+            local a = place.h
+            activities.face(ped, { x = at.x - math.sin(a) * 5, y = at.y + math.cos(a) * 5, z = at.z })
+            s.state, s.till = "turn", now + 1.3
+        elseif now - s.started > 20 then
+            -- Couldn't get there: do something where he is.
+            log(string.format("hangout: couldn't reach place %d, %.1f m short", s.place, math.sqrt(left)))
+            NpcDirector.clear_tasks(ped, false)
+            hang_settle(s, ped, at, nil, now)
+        end
+        return
+    end
+    if s.state == "turn" then
+        if now >= s.till then
+            local blocked = (place.x - here.x) ^ 2 + (place.y - here.y) ^ 2 < 0.8 ^ 2
+            local close = (place.x - at.x) ^ 2 + (place.y - at.y) ^ 2 < 0.6 ^ 2
+            hang_settle(s, ped, at, if close and not blocked then place else nil, now)
+        end
+        return
+    end
+    if s.state == "point" then
+        -- The game's own placed point (as Raul's routine uses at the hideout).
+        local from = s.from :: Pos
+        local moved = math.sqrt((at.x - from.x) ^ 2 + (at.y - from.y) ^ 2)
+        if s.act == nil and now - s.started > 9 then
+            if moved > 0.7 and hang_still(ped) then
+                s.act = "placed point"
+                s.till = now + 30 + math.random() * 30
+                log(string.format("hangout: found a placed point, walked %.1f m to %.2f, %.2f, %.2f",
+                    moved, at.x, at.y, at.z))
+            elseif now - s.started > 30 or (moved <= 0.2 and hang_still(ped)) then
+                log(string.format("hangout: no placed point found (moved %.1f m, at %.2f, %.2f)", moved, at.x, at.y))
+                s.tries = (s.tries or 0) + 1
+                NpcDirector.clear_tasks(ped, false)
+                s.state, s.till = "exit", now + 0.5
+            end
+        elseif s.act ~= nil and now >= s.till then
+            NpcDirector.clear_tasks(ped, false)
+            s.state, s.till = "exit", now + 3
+        end
+        return
+    end
+    if s.state == "act" and now >= s.till then
+        -- Let the scenario play its own way out before the next thing.
+        NpcDirector.clear_tasks(ped, false)
+        s.state, s.till = "exit", now + 2.5
+        return
+    end
+    if s.state == "exit" and now >= s.till then
+        if (s.tries or 0) < 5 and s.act ~= "placed point" and (s.tries == nil or math.random() < 0.6) then
+            -- Search around a different one of his spots each time, so it isn't
+            -- always the same nearest point.
+            local c = places[math.random(#places)]
+            call("TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD", "h,v3,f32,i32,b,b,b,b->",
+                ped, c.x, c.y, at.z - 0.9, HANG_SEARCH, 60000, false, false, false, false)
+            s.state, s.started, s.from, s.act = "point", now, at, nil
+            s.tries = s.tries or 0
+            log(string.format("hangout: looking for a placed point within %d m of %.1f, %.1f", HANG_SEARCH, c.x, c.y))
+        elseif math.random() < 0.35 then
+            local close = (place.x - at.x) ^ 2 + (place.y - at.y) ^ 2 < 0.6 ^ 2
+            hang_settle(s, ped, at, if close then place else nil, now)
+        else
+            s.place = hang_next(places, s.place, here)
+            hang_walk(s, ped, places[s.place], at.z, now)
+        end
     end
 end
 
@@ -2510,6 +2921,10 @@ local function at_dre(me: string,here: Pos?): boolean
     return inside_location(me,here,dreSpot,0x777C722A,0xCE36ABD4,-688.680,1209.730)
 end
 
+local function at_anchor(me: string,here: Pos?): boolean
+    return inside_location(me,here,calSpot,0x94E5651A,0xD201E42A,-2255.133,-5267.830)
+end
+
 local function in_hq(me: string): boolean
     local ok,id=call("INTERIOR::GET_INTERIOR_FROM_ENTITY","h->i32",me)
     if not ok or not id or id<=0 then return false end
@@ -2534,14 +2949,15 @@ function Brian.walk(l: Live,at: Pos,here: Pos,now: number)
     local spot=Brian.spot(site)
     local dock=site=="marina"
     local drift=Brian.range(at,spot)
-    local unsafe=drift>(if dock then 14 else 6) or math.abs(at.z-spot[3]-1)>0.85
+    local unsafe=drift>(if l.job=="scenario" then SEARCH_RADIUS+2 elseif dock then 14 else 6)
     if activities.tick(l,ped,at,here,Brian.hour*60,now,unsafe) then return end
     if l.hqUntil then
         if l.hqLast and distance(l.hqLast,at)>0.08 then
             l.hqTravel=(l.hqTravel or 0)+distance(l.hqLast,at)
             l.hqLast=at
         end
-        if unsafe or now>=l.hqUntil or (now>=l.hqUntil-5 and (l.hqTravel or 0)<0.4) then
+        local back=l.returning and not unsafe
+        if back or (unsafe and not l.returning) or now>=l.hqUntil or (now>=l.hqUntil-5 and (l.hqTravel or 0)<0.4) then
             log(string.format("Brian %s offset %.1f m",site,drift))
             stop_walk(l,now,1)
         end
@@ -2549,7 +2965,13 @@ function Brian.walk(l: Live,at: Pos,here: Pos,now: number)
     end
     if now<(l.hqResume or 0) then return end
     if unsafe then
-        if not on_screen(ped) then despawn(l) l.hqRetry=now_s()+2 end
+        if not on_screen(ped) then
+            despawn(l) l.hqRetry=now_s()+2
+        elseif activities.walkTo(ped,spot[1],spot[2],spot[3]) then
+            l.returning,l.hqStart,l.hqLast,l.hqTravel,l.hqUntil=true,at,at,0,now+20
+        else
+            l.hqResume=now+2
+        end
         return
     end
     -- Alternate the open side of the dock and the marked starting point.
@@ -2593,6 +3015,7 @@ local function spawn_home(l: Live,spot: {number},site: string?)
         local allowed=me and (if site then Brian.allowed(me,site)
             elseif l.m.id=="pete" then near_pete(me,pos_of(me),false)
             elseif l.m.id=="drequan" then at_dre(me,pos_of(me))
+            elseif l.m.id=="cal" then at_anchor(me,pos_of(me))
             elseif l.m.id=="vicki" then in_delights(me,pos_of(me)) else in_hq(me))
         if l.phase~="home" or l.ped~=nil or not allowed then
             director:delete(ped)
@@ -2605,7 +3028,7 @@ local function spawn_home(l: Live,spot: {number},site: string?)
         ViseHelpers.set_ped_relationship_group_hash(ped,COMPANION_GROUP)
         local list=l.m.outfits
         local pick=outfit_index(l)
-        if pick>1 and list then dress(l,list[pick].hash) end
+        if list and list[pick] then dress(l,list[pick].hash) end
         l.hqSlot,l.hqUntil=nil,nil
         l.hqResume,l.hqLast,l.hqTravel=nil,nil,0
         log("HQ placed "..l.m.id..(if site then " at "..site else ""))
@@ -2613,38 +3036,13 @@ local function spawn_home(l: Live,spot: {number},site: string?)
     end)
 end
 
--- Only nearby residents with dialogue on the player's floor participate. One shared timer per room.
+-- Only nearby residents with their own voice lines on the player's floor take
+-- part. One shared timer per room. Voiced only: no subtitles.
 local Chatter={
-    lines={
-        raul={
-            {"Who moved my chair?","You did. You said it squeaked."},
-            {"Everybody got the new time?","Depends. Which new time?"},
-            {"Someone get the lights when we leave.","You said that last time. We were still in here."},
-            {"Ten minutes. Then we go over it again.","I could draw that map in my sleep."},
-        },
-        nicole={
-            {"Can we get a little quiet? I'm counting.","I'll tell the fan."},
-            {"Anybody seen my little blue case?","Under the map. Left side."},
-            {"I put my name on that coffee.","Yeah. In very small letters."},
-            {"This table's got a wobble.","Fold up one of Raul's old maps."},
-        },
-        andrea={
-            {"Radio check. Anybody hear me?","You're standing right next to me."},
-            {"Who's breathing into their mic?","Hang on. That might be the fan."},
-            {"I found three earpieces in the wash.","Do they still work?"},
-            {"I'm getting a cab company on channel six.","Ask how long to the airport."},
-        },
-        karim={
-            {"Don't unplug the black cable.","They're all black, Karim."},
-            {"That buzzing stopped. Hear that?","I was just getting used to it."},
-            {"Who changed the Wi-Fi password?","You did. Tuesday."},
-            {"We need another outlet.","We need another building."},
-        },
-    } :: {[string]: {{string}}},
-    captions=UI.subtitles({bottom=105,max_width=920}),
+    speakers={raul=true,nicole=true,andrea=true,karim=true} :: {[string]:boolean},
     deadline=0, last="", used={} :: {[string]:number},
 }
-type Exchange={speaker:Live, listener:Live?, line:{string}, cue:number, due:number, stage:string}
+type Exchange={speaker:Live, listener:Live?, cue:number, due:number, stage:string}
 local pending: Exchange?=nil
 
 function Chatter.voice(l:Live,cue:number):boolean
@@ -2659,7 +3057,7 @@ end
 
 function Chatter.present(l:Live,here:Pos):boolean
     local p=l.ped
-    if not Chatter.lines[l.m.id] or l.phase~="home" or l.hqCheck or not p or not exists(p) or is_dead(p) then return false end
+    if not Chatter.speakers[l.m.id] or l.phase~="home" or l.hqCheck or not p or not exists(p) or is_dead(p) then return false end
     local at=pos_of(p)
     return at~=nil and math.abs(here.z-at.z)<1.4 and distance(here,at)<9
 end
@@ -2667,20 +3065,18 @@ end
 function Chatter.tick(here:Pos?,now:number)
     local e=pending
     if not here then
-        if e then Chatter.captions:clear() pending=nil end
+        pending=nil
         Chatter.deadline=math.max(Chatter.deadline,now+5)
         return
     end
     if not e and now<Chatter.deadline then return end
     if e and (not Chatter.present(e.speaker,here) or (e.listener and not Chatter.present(e.listener,here))) then
-        Chatter.captions:clear()
         pending=nil
         return
     end
     if e and now<e.due then return end
     local _,busy=call("AUDIO::_IS_ANY_SCRIPTED_CONVERSATION_PLAYING","b->b",true)
     if busy then
-        Chatter.captions:clear()
         pending=nil
         Chatter.deadline=math.max(Chatter.deadline,now+6)
         return
@@ -2697,7 +3093,8 @@ function Chatter.tick(here:Pos?,now:number)
             end
             return
         end
-        e.stage="caption"
+        pending=nil
+        return
     end
     if e and e.stage=="checkReply" and e.listener then
         local _,playing=call("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",e.listener.ped)
@@ -2736,27 +3133,16 @@ function Chatter.tick(here:Pos?,now:number)
         local speaker=table.remove(list,index)
         local listener=if #list>0 then list[math.random(#list)] else nil
         local id=speaker.m.id
-        local pool=Chatter.lines[id]
-        local n=math.random(#pool)
-        if n==Chatter.used[id] then n=n%#pool+1 end
+        local n=math.random(4)
+        if n==Chatter.used[id] then n=n%4+1 end
         Chatter.used[id],Chatter.last=n,id
         Chatter.deadline=now+math.random(19,33)
         local cues={0x9C023ECA,0x9123729A,0x697B520F,0x8A9AE125}
         local cue=if speaker.job=="greet" then cues[2] else cues[n]
-        e={speaker=speaker,listener=listener,line=pool[n],cue=cue,due=now+0.45,stage="caption"}
-        pending=e
-        if Chatter.voice(speaker,cue) then e.stage="check" return end
-    end
-    if e.stage=="caption" then
-        Chatter.captions:say(e.speaker.m.name,e.line[1],3.4)
-        log("HQ dialogue "..e.speaker.m.id.." #"..tostring(Chatter.used[e.speaker.m.id]))
-        e.stage=if e.listener then "reply" else "done"
-        e.due=now+3.8
-    elseif e.stage=="reply" and e.listener then
-        Chatter.captions:say(e.listener.m.name,e.line[2],3.4)
-        log("HQ reply "..e.listener.m.id)
-        e.stage="done"
-        e.due=now+3.8
+        if Chatter.voice(speaker,cue) then
+            pending={speaker=speaker,listener=listener,cue=cue,due=now+0.45,stage="check"}
+        end
+        return
     end
 end
 
@@ -2791,6 +3177,7 @@ local function tick_hq(dt: number)
         local isBrian=l.m.id=="brian"
         local present=if l.m.id=="vicki" then delights
             elseif l.m.id=="drequan" then me and at_dre(me,world)
+            elseif l.m.id=="cal" then me and at_anchor(me,world)
             elseif l.m.id=="pete" then me and near_pete(me,world,l.ped~=nil)
             else indoors or isBrian
         local here=if present then world else nil
@@ -2827,7 +3214,8 @@ local function tick_hq(dt: number)
                 local d=distance(here,at)
                 local score=d-(if talk.owner==l then 0.22 else 0)
                 if score<best and math.abs(here.z-at.z)<1.15 then best=score closest=l end
-                if isBrian then Brian.walk(l,at,here,vise.perf.now_ms()/1000)
+                if HANG_PLACES[l.m.id] then Hangout.tick(l,at,here,vise.perf.now_ms()/1000)
+                elseif isBrian then Brian.walk(l,at,here,vise.perf.now_ms()/1000)
                 elseif minute then routine(l,at,minute,vise.perf.now_ms()/1000,here) end
             end
         else
@@ -2889,7 +3277,6 @@ vise.on_tick(function(dt: number)
         tick_member(l, dt)
         tick_outfit(l, dt)
     end
-    lockon_test(dt)
     last_work_ms = vise.perf.now_ms() - work_t0
     watch_frames(dt)
     -- Live statuses while the page is up (riding along, hospital minutes).
