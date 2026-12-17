@@ -55,7 +55,7 @@ Residents appear when you get close or enter their building. They walk between l
 
 ### Build notes
 
-The repository tracks a private snapshot of the Crew scripts and Stockport changes. The ZIP excludes the game, runtime, SDK, saves, logs and development backups. Keep this build private while asset permissions are unverified.
+The repository tracks a snapshot of the Crew scripts and Stockport changes. 
 
 **ZIP SHA-256**  
 `67d4cc5790dc26cc99ea9a255d7ec0de58b0cdb0d0d2f635dabfebbef30f5627`
