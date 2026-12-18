@@ -1,4 +1,7 @@
--- Stockport planning room test. Hold GRAVE and tap 7 to toggle.
+-- Living Leonida: restores the Stockport planning room (the interior's
+-- set_default layout) the first time you walk in, and hides the old table it
+-- replaces. Crew places its Stockport residents only while this room is active.
+-- Hold GRAVE (`) and tap 7 inside to switch it off or on again.
 local call = vise.native.call
 local set = vise.joaat("set_default")
 local owned, delay, first, verify = nil, 0.4, true, false
@@ -16,7 +19,7 @@ end
 local hidden=false
 local function hideOld(enable)
     if hidden==enable then return end
-    local model="0xACBC11B445EE49A5"
+    local model="0xACBC11B445EE49A5" -- vise-validate: model-hash (the old table)
     if enable then
         call("ENTITY::CREATE_MODEL_HIDE","v3,f32,u64,b,b->",-335.93,1672.10,5.54,0.08,model,true,false)
     else
@@ -63,7 +66,7 @@ vise.on_tick(function(dt)
     local ok,err=pcall(step,toggle)
     if not ok then first=false verify=false vise.log("stockport: "..tostring(err)) end
 end)
-vise.log("stockport: test loaded")
+vise.log("stockport: room script loaded")
 
 
 

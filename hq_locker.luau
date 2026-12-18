@@ -193,6 +193,20 @@ end
 local Prompt=require("prompt_helpers")
 local UI=require("ui_kit")
 local GameUI=require("game_ui")
+-- Messages go on the game's objective line, which doesn't stop you moving
+-- (never the hint box: it holds the player in place while it's up).
+local notice={id=0,until_s=0}
+local function clear_notice()
+    if notice.id~=0 then pcall(vise.native.call,"VISE::_CLEAR_OBJECTIVE","u32->b",notice.id) notice.id=0 end
+end
+local function show_notice(text,seconds)
+    if not vise.native.available() then return end
+    clear_notice()
+    local buf=buffer.create(#text+1)
+    buffer.writestring(buf,0,text)
+    local ok,id=pcall(vise.native.call,"VISE::_SHOW_OBJECTIVE","buf,i32->u32",buf,0)
+    if ok and type(id)=="number" and id>0 then notice.id,notice.until_s=id,vise.perf.now_ms()/1000+(seconds or 3) end
+end
 local prompt=nil
 local page=nil
 local retry=0
@@ -224,7 +238,7 @@ local function select_item(p,h)
     UI.close_all()
     retry=0.7
     if p~=player() or not nearby(p) or not inside() or not owns(p,h) then
-        GameUI.hint("Gun Locker","Selection unavailable.",3)
+        show_notice("Gun locker: selection unavailable.",3)
         return
     end
     if current(p)==h then return end
@@ -248,7 +262,7 @@ local function open_locker(p)
         }))
     end
     log("opened with "..#rows.." owned entries")
-    if #rows==0 then GameUI.hint("Gun Locker","No available items.",3) retry=2 return end
+    if #rows==0 then show_notice("Gun locker: nothing available to switch.",3) retry=2 return end
     page=UI.page({title="Gun Locker"})
     page:add_tab({name="Loadout",rows=rows})
     page:open()
@@ -265,7 +279,7 @@ local function interact(dt)
             pending=nil
         elseif pending.left<=0 then
             log("selection not confirmed")
-            GameUI.hint("Gun Locker","The game did not confirm that change.",3)
+            show_notice("Gun locker: the game didn't confirm that change.",3)
             pending=nil
         end
     end
@@ -354,6 +368,7 @@ local function step()
     end
 end
 vise.on_tick(function(dt)
+    if notice.id~=0 and vise.perf.now_ms()/1000>=notice.until_s then clear_notice() end
     elapsed+=dt
     if phase=="placed" or prompt or pending or (page and UI.is_open(page)) then interact(dt) end
     delay-=dt
@@ -362,7 +377,7 @@ vise.on_tick(function(dt)
     local ok,err=pcall(step)
     if not ok then log(tostring(err)) delay=10 phase="blocked" end
 end)
-vise.on_unload(function(reason) if reason~="shutdown" then pcall(cleanup) end end)
+vise.on_unload(function(reason) clear_notice() if reason~="shutdown" then pcall(cleanup) end end)
 log("ready")
 
 

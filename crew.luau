@@ -1,5 +1,5 @@
 --!strict
--- Crew 0.5.0: Walk up to a resident and use the native TALK interaction.
+-- Crew 0.6.0: Walk up to a resident and use the native TALK interaction.
 --
 -- A "Crew" tile on the phone opens Crew on the phone's own screen (drawn by
 -- the game's renderer while the phone stays in your hand). It lists your crew
@@ -12,13 +12,16 @@
 -- driving, they wait until you stop, then come and get in. While with you
 -- they're in your group, the game's own companion system: they follow you,
 -- ride along, and fight whoever you fight. The game's companion dot shows
--- where they are. They can't be hurt by you (or killed at all).
+-- where they are. You can't hurt them, and they're tough (twice a normal
+-- person's health, no instant headshot kills, healing between fights), but
+-- they can go down. Calling someone costs a fee that drops as your
+-- relationship with them grows.
 --
 -- They leave on their own when:
 --   * a mission starts (crew can't be called during missions either);
 --   * you leave them far behind;
---   * they go down (they can't be killed, but if the game kills them anyway):
---     they're in hospital for HOSPITAL_MINUTES, then available.
+--   * they go down: they're in hospital for HOSPITAL_MINUTES, then available,
+--     and your relationship with them takes a hit.
 -- Sent home, they walk off and are gone once out of sight.
 --
 -- On the phone: D-pad or arrows to move, A / Enter / Shift to select, B /
@@ -34,11 +37,12 @@ local WorldNav = require("world_nav")
 local VehicleHelpers = require("vehicle_helpers")
 local ViseHelpers = require("vise_helpers")
 local Prompt = require("prompt_helpers")
+local Cash = require("cash")
 
 local PREFIX = "crew: "
 local APP_ID = "crew"
 local APP_TITLE = "Crew"
-local ICON_PATH = "examples/ui_kit_examples/contact.png"
+local ICON_PATH = "crew_assets/app_icon.png" -- round, like the game's own app icons
 
 -- Tuning ------------------------------------------------------------------------
 
@@ -66,6 +70,7 @@ type Member = {
     bio: string,
     face: string?, -- round picture for the app (under scripts/)
     outfits: { Outfit }?, -- what they can be called in; the first is what they wear anyway
+    hidden: boolean?, -- not ready yet: left out of the crew entirely
 }
 
 -- Raul's outfits. The game lists 45 for cs_raul (its model outfit table: the map
@@ -306,6 +311,13 @@ local CAL_OUTFITS: { Outfit } = {
     { hash = 0xA02F62D0, name = "Floral Shirt, Aviators", pic = "crew_assets/outfits/cal_43.jpg" },
 }
 
+-- Niko's outfits: all 3 the game lists for cs_hitman, his cameo look first.
+local NIKO_OUTFITS: { Outfit } = {
+    { hash = 0xD02B4B9B, name = "Suede Jacket, Turtleneck", pic = "crew_assets/outfits/niko_02.jpg" },
+    { hash = 0x31979DC0, name = "Track Jacket, Aviators", pic = "crew_assets/outfits/niko_01.jpg" },
+    { hash = 0x028C434D, name = "Floral Shirt, Aviators", pic = "crew_assets/outfits/niko_03.jpg" },
+}
+
 local CREW: { Member } = {
     {
         id = "raul",
@@ -353,6 +365,12 @@ local CREW: { Member } = {
     { id="cal", name="Cal", model="cs_cal", him="him", role="Lookout",
       bio="Jason's buddy. Would rather stay home with a beer and the police scanner, but he always hears it first. Find him at the Rusty Anchor.",
       face="crew_assets/cal_face.png", outfits=CAL_OUTFITS },
+    -- Niko Bellic's GTA VI cameo, credited as "The Hitman" (cs_hitman; cs_the_hitman
+    -- is someone else). No spot of his own yet: he's only ever called.
+    { id="niko", name="Niko", model="cs_hitman", him="him", role="Hitman",
+      bio="Came to America chasing the dream his cousin sold him. These days he works for whoever pays, and he never misses.",
+      face="crew_assets/niko_face.png", outfits=NIKO_OUTFITS,
+      hidden=true }, -- until he has a place of his own
 }
 
 -- Natives (signatures as used by VISE's libs, or from ragetools/vi-natives) -----
@@ -441,24 +459,32 @@ end
 
 -- Saved per member ---------------------------------------------------------------------
 
-type Saved = { calls: number, hospital_until: number, outfit: number? } -- outfit: its hash
+type Saved = { calls: number, hospital_until: number, outfit: number?, bond: number } -- outfit: its hash
+
+-- Where a relationship starts. Brian and Cal are Jason's friends already
+-- ("Friend" is 120 points).
+local START_BOND: { [string]: number } = { brian = 120, cal = 120 }
 
 local function load_saved(m: Member): Saved
     local ok, v = pcall(vise.storage.get, "member." .. m.id)
     if ok and type(v) == "table" then
         local t = v :: any
+        local calls = if type(t.calls) == "number" then t.calls else 0
         return {
-            calls = if type(t.calls) == "number" then t.calls else 0,
+            calls = calls,
             hospital_until = if type(t.hospital_until) == "number" then t.hospital_until else 0,
             outfit = if type(t.outfit) == "number" and t.outfit > 0xFFFF then t.outfit else nil, -- not an old index
+            -- Saves from before relationships start from how often you've called them.
+            bond = if type(t.bond) == "number" then t.bond
+                else math.max(math.min(calls * 3, 150), START_BOND[m.id] or 0),
         }
     end
-    return { calls = 0, hospital_until = 0 }
+    return { calls = 0, hospital_until = 0, bond = START_BOND[m.id] or 0 }
 end
 
 local function store(m: Member, s: Saved)
     local ok, err = pcall(vise.storage.set, "member." .. m.id, { calls = s.calls, hospital_until = s.hospital_until,
-        outfit = s.outfit })
+        outfit = s.outfit, bond = s.bond })
     if not ok then
         log("could not save " .. m.id .. ": " .. tostring(err))
     end
@@ -503,7 +529,132 @@ type Live = {
     outfit_req: string?, -- an outfit request waiting to load, then put on them
     outfit_req_hash: number?,
     outfit_req_s: number?,
+    bond_s: number?, -- time with you not yet counted towards the relationship
+    paid: number?, -- what this call cost, refunded if you cancel it
+    talked_at: number?, -- last in-person chat that counted
+    hp_seen: number?, hurt_at: number?, heal_s: number?, heal_acc: number?, -- healing between fights
+    low_hp: number?, -- lowest health this outing, logged when they leave you
+    place_fails: number?, -- spawns refused in a row on this call
+    tough_at: number?, -- last re-toughen, so a refused health change can't repeat every tick
 }
+
+-- Notices: the game's objective line along the bottom of the screen, which
+-- doesn't stop you moving. Never the hint box (VISE::_SHOW_HINT): it holds the
+-- player in place while it's up. One notice at a time; a new one replaces it.
+local Notice = { id = 0, until_s = 0.0 }
+function Notice.clear()
+    if Notice.id ~= 0 then
+        pcall(vise.native.call, "VISE::_CLEAR_OBJECTIVE", "u32->b", Notice.id)
+        Notice.id = 0
+    end
+end
+function Notice.show(text: string, seconds: number?)
+    if not vise.native.available() then return end
+    Notice.clear()
+    local buf = buffer.create(#text + 1)
+    buffer.writestring(buf, 0, text)
+    local ok, id = pcall(vise.native.call, "VISE::_SHOW_OBJECTIVE", "buf,i32->u32", buf, 0)
+    if ok and type(id) == "number" and id > 0 then
+        Notice.id = id
+        Notice.until_s = vise.perf.now_ms() / 1000 + (seconds or 4)
+    end
+end
+function Notice.update()
+    if Notice.id ~= 0 and vise.perf.now_ms() / 1000 >= Notice.until_s then Notice.clear() end
+end
+
+-- Relationships ----------------------------------------------------------------------------
+-- Each member's bond with you grows with time together (a point every 30 s at
+-- your side), calls and chats in person, and drops when they go down with you.
+-- Higher levels make them cheaper to bring along; family comes for free.
+type BondLevel = { name: string, at: number, discount: number }
+local BOND_LEVELS: { BondLevel } = {
+    { name = "Acquaintance", at = 0, discount = 0 },
+    { name = "Associate", at = 40, discount = 0.10 },
+    { name = "Friend", at = 120, discount = 0.20 },
+    { name = "Close friend", at = 300, discount = 0.4 },
+    { name = "Family", at = 600, discount = 0.8 },
+}
+-- What bringing someone along costs at first, from the bank. Brian and Cal
+-- are Jason's own people and come for nothing.
+local RECRUIT_FEE: { [string]: number } = {
+    raul = 12000, andrea = 10000, karim = 5000, nicole = 7000, felipe = 7000,
+    vicki = 1200, pete = 5000, drequan = 1500,
+    niko = 20000,
+}
+local BOND_TIME_S = 30
+local BOND_CALL, BOND_CHAT, BOND_DOWN = 2, 2, -10
+local CHAT_EVERY_S = 300
+
+local function bond_level(s: Saved): (number, BondLevel)
+    local index = 1
+    for i, lv in BOND_LEVELS do
+        if s.bond >= lv.at then index = i end
+    end
+    return index, BOND_LEVELS[index]
+end
+
+local function recruit_fee(l: Live): number
+    local base = RECRUIT_FEE[l.m.id] or 0
+    local _, lv = bond_level(l.saved)
+    return math.floor(base * (1 - lv.discount) / 50 + 0.5) * 50
+end
+
+local function add_bond(l: Live, points: number, why: string)
+    local before = bond_level(l.saved)
+    l.saved.bond = math.max(0, l.saved.bond + points)
+    store(l.m, l.saved)
+    local after, lv = bond_level(l.saved)
+    if after ~= before then
+        log(string.format("%s relationship: %s (%d, %s)", l.m.id, lv.name, l.saved.bond, why))
+    end
+    if after > before then
+        local fee = recruit_fee(l)
+        local base = RECRUIT_FEE[l.m.id] or 0
+        local perk = if base == 0 then ""
+            elseif fee == 0 then " " .. l.m.name .. " comes along for free now."
+            else " Bringing " .. l.m.him .. " along now costs " .. Cash.format(fee) .. "."
+        Notice.show("You and " .. l.m.name .. " are now " .. string.lower(lv.name) .. "." .. perk, 5)
+    end
+end
+
+-- The bank balance, read at most once a second while the app shows prices.
+local bank_read = { at = -1.0, balance = nil :: number? }
+local function bank_balance(): number?
+    local now = vise.perf.now_ms() / 1000
+    if now - bank_read.at > 1 then
+        bank_read.at = now
+        bank_read.balance = if Cash.available() then (Cash.balance("bank")) else nil
+    end
+    return bank_read.balance
+end
+
+-- Takes their fee from the bank; false (with the game's hint saying why) when
+-- you can't pay it.
+local function pay_fee(l: Live): boolean
+    l.paid = nil
+    local fee = recruit_fee(l)
+    if fee <= 0 then return true end
+    local result = Cash.spend("bank", fee, "crew: " .. l.m.id)
+    bank_read.at = -1
+    if not result.ok then
+        Notice.show(string.format("%s wants %s to come along. %s.", l.m.name, Cash.format(fee),
+            result.reason or "Not enough money"), 4)
+        return false
+    end
+    l.paid = fee
+    log(string.format("%s paid %s", l.m.id, Cash.format(fee)))
+    return true
+end
+
+local function refund_fee(l: Live)
+    if l.paid ~= nil and l.paid > 0 then
+        Cash.add("bank", l.paid, "crew refund: " .. l.m.id)
+        bank_read.at = -1
+        log(string.format("%s refunded %s", l.m.id, Cash.format(l.paid)))
+    end
+    l.paid = nil
+end
 
 local join_group: (ped: string, me: string) -> string
 local start_follow: (ped: string, me: string) -> ()
@@ -519,6 +670,7 @@ local NO_ENTITY_HANDLE = string.rep("\0", 16)
 local director = NpcDirector.Director.new({ default_cleanup_mode = "delete" })
 local crew: { Live } = {}
 for _, m in CREW do
+    if m.hidden then continue end
     local saved = load_saved(m)
     table.insert(crew, {
         m = m,
@@ -573,7 +725,7 @@ local function mark_resident(l: Live)
         elseif l.m.id=="drequan" then dreSpot elseif l.m.id=="cal" then calSpot
         else Brian.spot(Brian.location(l))
     local ok=WorldNav.set_waypoint(spot[1],spot[2],spot[3])
-    GameUI.hint("Crew",if ok then "Waypoint set for "..l.m.name.."." else "Waypoint unavailable.",2)
+    Notice.show(if ok then "Waypoint set for "..l.m.name.."." else "Waypoint unavailable.",2)
     log(l.m.name.." waypoint".." "..tostring(ok))
 end
 
@@ -622,11 +774,83 @@ local function send_off(l: Live, why: string)
         set_phase(l, "home")
     end
     vise.events.emit("crew.left", { id = l.m.id, why = why })
-    log(l.m.id .. " leaving: " .. why)
+    log(l.m.id .. " leaving: " .. why .. (if l.low_hp then string.format("; lowest health this outing %d", l.low_hp) else ""))
+    l.low_hp = nil
+end
+
+-- Tough but mortal. A ped's health here is 0 to 100; ours get Tough.HP, twice
+-- times that, and headshots don't kill them outright (PCF_NoCriticalHits). Your
+-- own shots and crashes don't hurt them, and they heal up between fights. If
+-- they still go down, it's hospital and the relationship takes a hit.
+-- (_SET_TOTAL_PED_DAMAGE_MODIFIER didn't hold once they joined you, 2026-12-18.)
+local Tough = {
+    HP = 200,
+    HEAL_AFTER_S = 20, HEAL_PER_S = 0.02, -- unhurt this long, then 2% of their health a second
+}
+function Tough.max_health(ped: string): number?
+    local ok, max = call("ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", ped)
+    return if ok and type(max) == "number" then max else nil
+end
+
+function Tough.apply(ped: string, who: string)
+    call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
+    ViseHelpers.set_no_critical_hits(ped, true)
+    local before = Tough.max_health(ped)
+    call("ENTITY::SET_ENTITY_MAX_HEALTH", "h,i32->", ped, Tough.HP)
+    if (Tough.max_health(ped) or 0) < Tough.HP then
+        call("PED::SET_PED_MAX_HEALTH", "h,i32->", ped, Tough.HP)
+    end
+    local after = Tough.max_health(ped)
+    ViseHelpers.set_entity_health(ped, after or Tough.HP)
+    local me = player_ped()
+    if me ~= nil then
+        local ok, group = call("PED::GET_PED_RELATIONSHIP_GROUP_HASH", "h->u32", me)
+        if ok and type(group) == "number" then
+            call("ENTITY::SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP", "h,b,u32->", ped, false, group)
+        end
+    end
+    log(string.format("%s toughened: max health %s -> %s", who, tostring(before), tostring(after)))
+end
+
+function Tough.heal(l: Live, ped: string, dt: number)
+    l.heal_s = (l.heal_s or 0) - dt
+    if l.heal_s > 0 then return end
+    local step = 0.5 - l.heal_s
+    l.heal_s = 0.5
+    local max = Tough.max_health(ped)
+    if max ~= nil and max > 0 and max < Tough.HP and now_s() - (l.tough_at or 0) >= 10 then
+        l.tough_at = now_s()
+        Tough.apply(ped, l.m.id) -- something put them back to normal health
+        l.hp_seen = nil
+        return
+    end
+    local ok, hp = call("ENTITY::GET_ENTITY_HEALTH", "h->i32", ped)
+    if not ok or type(hp) ~= "number" or max == nil or max <= 0 then return end
+    local now = now_s()
+    if l.hp_seen ~= nil and hp < l.hp_seen then
+        l.hurt_at, l.heal_acc = now, 0
+        log(string.format("%s hurt: %d / %d", l.m.id, hp, max))
+    end
+    l.hp_seen = hp
+    if hp < (l.low_hp or math.huge) then l.low_hp = hp end
+    if hp >= max or now - (l.hurt_at or 0) < Tough.HEAL_AFTER_S then return end
+    l.heal_acc = (l.heal_acc or 0) + max * Tough.HEAL_PER_S * step
+    local add = math.floor(l.heal_acc :: number)
+    if add < 1 then return end
+    l.heal_acc = (l.heal_acc :: number) - add
+    hp = math.min(max, hp + add)
+    ViseHelpers.set_entity_health(ped, hp)
+    l.hp_seen = hp
 end
 
 local function to_hospital(l: Live)
     if talk.owner == l then remove_talk() end
+    if l.phase == "with_you" or l.phase == "coming" then
+        add_bond(l, BOND_DOWN, "went down")
+        Notice.show(string.format("%s is down and out of action for %d minutes.", l.m.name, HOSPITAL_MINUTES), 5)
+    end
+    l.paid = nil
+    l.hp_seen, l.hurt_at, l.heal_acc = nil, nil, nil
     l.saved.hospital_until = now_s() + HOSPITAL_MINUTES * 60
     store(l.m, l.saved)
     remove_blip(l)
@@ -638,6 +862,7 @@ local function to_hospital(l: Live)
     set_phase(l, "hospital")
     vise.events.emit("crew.left", { id = l.m.id, why = "down" })
     log(l.m.id .. " went down; in hospital for " .. HOSPITAL_MINUTES .. " min")
+    l.low_hp = nil
 end
 
 -- Your group, tried in turn until they're really in it (each step logged):
@@ -936,9 +1161,8 @@ local function join(l: Live, ped: string)
     ViseHelpers.set_ped_config_flag(ped, ViseHelpers.PedConfigFlag.KeepRelationshipGroupAfterCleanUp, true)
     ViseHelpers.set_ped_config_flag(ped, ViseHelpers.PedConfigFlag.DisableExitThroughWindscreen, true)
     ViseHelpers.set_ped_config_flag(ped, ViseHelpers.PedConfigFlag.DrownsInWater, false)
-    -- No friendly fire: they can't be killed, you can't lock on to them, and
-    -- running into them doesn't knock them down.
-    call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, true)
+    -- No friendly fire: you can't lock on to them, and running into them
+    -- doesn't knock them down. (Toughened at the end, after joining you.)
     ViseHelpers.set_ped_config_flag(ped, ViseHelpers.PedConfigFlag.DisablePlayerLockon, true)
     call("PED::SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT", "h,b->", ped, false)
     local t1 = vise.perf.now_ms()
@@ -973,6 +1197,8 @@ local function join(l: Live, ped: string)
         t4 - t0, t1 - t0, t2 - t1, t3 - t2, t4 - t3))
     l.blip_s = 0
     l.diag_s = 0
+    Tough.apply(ped, l.m.id)
+    l.hp_seen, l.hurt_at, l.heal_acc = nil, nil, nil
     set_phase(l, "coming")
     log(string.format("%s joined: %s; blip %s", l.m.id, how,
         if l.blip == nil then "the game's own" elseif l.blip_moves then "on the map (moved by the script)" else "on " .. l.m.him))
@@ -1039,11 +1265,27 @@ local function arrive(l: Live)
             return
         end
         if ped == nil then
+            -- A VISE that can't make people (0.8.0's VISE::_CREATE_PED returns 0 for
+            -- everything) would leave them "on the way" for ever: give up after a few
+            -- tries, hand the fee back and say so.
+            l.place_fails = (l.place_fails or 0) + 1
+            if l.place_fails >= 4 then
+                log(string.format("%s couldn't be placed %d times (%s); call called off. If VISE::_CREATE_PED "
+                    .. "is what refuses, this VISE version can't spawn people (0.8.0 can't; 0.6.2 can)",
+                    l.m.id, l.place_fails, tostring(err)))
+                l.place_fails = nil
+                refund_fee(l)
+                set_phase(l, "home")
+                refresh_page()
+                Notice.show(l.m.name .. " can't make it right now.", 4)
+                return
+            end
             log(l.m.id .. " couldn't be placed: " .. tostring(err) .. "; trying again")
             set_phase(l, "called")
             l.wait_s = 3.0
             return
         end
+        l.place_fails = nil
         mark("ped placed")
         join(l, ped)
         mark("joined")
@@ -1093,9 +1335,13 @@ local function call_over(l: Live)
     if l.phase ~= "home" then
         return
     end
+    if not pay_fee(l) then
+        play_sound("back")
+        return
+    end
     play_sound("call")
     l.saved.calls += 1
-    store(l.m, l.saved)
+    add_bond(l, BOND_CALL, "call") -- saves the call count too
     -- A distant resident cannot reliably walk across town to the caller.
     if away_from_hq(l) and l.ped and exists(l.ped) then
         local me=player_ped()
@@ -1251,6 +1497,14 @@ local function tick_member(l: Live, dt: number)
     if phase == "home" or phase == "spawning" then
         return
     end
+    if phase == "with_you" then
+        l.paid = nil -- they came: no refund now
+        l.bond_s = (l.bond_s or 0) + dt
+        if l.bond_s >= BOND_TIME_S then
+            l.bond_s -= BOND_TIME_S
+            add_bond(l, 1, "time together")
+        end
+    end
 
     local me = player_ped()
     local my_pos = if me ~= nil then pos_of(me) else nil
@@ -1267,7 +1521,8 @@ local function tick_member(l: Live, dt: number)
             end
         end
         if on_mission() then
-            set_phase(l, "home") -- the page says why; nothing was spent
+            refund_fee(l)
+            set_phase(l, "home") -- the page says why; their fee goes back
             return
         end
         if screen_busy() then
@@ -1304,6 +1559,7 @@ local function tick_member(l: Live, dt: number)
         to_hospital(l)
         return
     end
+    Tough.heal(l, ped, dt)
     local their_pos = pos_of(ped)
     if their_pos == nil then
         return
@@ -1396,6 +1652,9 @@ local function detail_body(l: Live): string
         table.insert(lines, "Recovering. Back soon.")
     end
     table.insert(lines, "")
+    local _, lv = bond_level(l.saved)
+    local fee = recruit_fee(l)
+    table.insert(lines, lv.name .. (if fee > 0 then ", " .. Cash.format(fee) .. " to bring along" else ""))
     table.insert(lines, string.format("Called %d time%s", l.saved.calls, if l.saved.calls == 1 then "" else "s"))
     return table.concat(lines, "\n")
 end
@@ -1412,6 +1671,7 @@ local function select_member(l: Live)
     elseif p == "called" or p == "spawning" then
         UI.choose(l.m.name, "Tell " .. l.m.him .. " not to come?", { "Cancel call" }, function(i: number?)
             if i == 1 then
+                refund_fee(l)
                 set_phase(l, "home")
             end
         end)
@@ -1636,6 +1896,11 @@ local function card_action(l: Live): (string?, string?)
         if on_mission() then
             return nil, "Can't be reached during a mission."
         end
+        local fee = recruit_fee(l)
+        local bank = if fee > 0 then bank_balance() else nil
+        if bank ~= nil and bank < fee then
+            return nil, string.format("Bringing %s along costs %s. Not enough in the bank.", l.m.him, Cash.format(fee))
+        end
         return "Call", nil
     elseif p == "called" or p == "spawning" then
         return "Cancel call", nil
@@ -1667,6 +1932,7 @@ local function do_action(l: Live)
         call_over(l) -- plays the call chime
     elseif label == "Cancel call" then
         play_sound("select")
+        refund_fee(l)
         set_phase(l, "home")
     elseif label == "Send home" then
         play_sound("select")
@@ -1823,15 +2089,30 @@ local function draw_card(l: Live, x: number, y: number, w: number, h: number, pa
     if label ~= nil then
         Draw.round_rect(bx, bty, bw, bh, bh / 2, C.text)
         local bcap = bh * 0.3
+        local fee = if label == "Call" then recruit_fee(l) else 0
+        if fee > 0 then label = "Call for " .. Cash.format(fee) end
         UI.text(label, x + w / 2, bty + (bh - bcap) / 2, { size = cap(bcap, "bold"), face = "bold", color = C.ink,
             align = "center", capline = true })
     elseif why ~= nil then
         UI.text(why, x + w / 2, bty + bh * 0.2, { size = cap(small), color = C.muted, align = "center",
             wrap = bw, capline = true })
     end
-    local calls = string.format("Called %d time%s", l.saved.calls, if l.saved.calls == 1 then "" else "s")
-    UI.text(calls, x + w / 2, bty - h * 0.045, { size = cap(small * 0.9), color = C.grey, align = "center",
-        capline = true })
+    -- the relationship: "Relationship  Friend", over one pip per level (five),
+    -- lit up to the level they're at
+    local level, lv = bond_level(l.saved)
+    local rel = cap(small * 0.9)
+    local pip_h = math.max(3, h * 0.008)
+    local pip_y = bty - h * 0.03 - pip_h
+    local label_y = pip_y - h * 0.014 - small * 0.9
+    UI.text("Relationship", x + pad, label_y, { size = rel, color = C.muted, capline = true })
+    UI.text(lv.name, x + w - pad, label_y, { size = cap(small * 0.9, "bold"), face = "bold", color = C.text,
+        align = "right", capline = true })
+    local gap = pad * 0.35
+    local pip_w = (w - pad * 2 - gap * (#BOND_LEVELS - 1)) / #BOND_LEVELS
+    for i = 1, #BOND_LEVELS do
+        Draw.round_rect(x + pad + (i - 1) * (pip_w + gap), pip_y, pip_w, pip_h, pip_h / 2,
+            if i <= level then C.text else C.line)
+    end
 end
 
 -- The status bar: the game's clock, as the phone's own screens show it.
@@ -2349,6 +2630,7 @@ end)
 local lockon_test_end: () -> ()
 vise.on_unload(function(reason: string)
     lockon_test_end()
+    Notice.clear()
     if reason ~= "shutdown" then
         restore(reason)
     end
@@ -3026,6 +3308,8 @@ local function spawn_home(l: Live,spot: {number},site: string?)
         l.worldSite=site
         l.hqCheck=now_s()+2
         ViseHelpers.set_ped_relationship_group_hash(ped,COMPANION_GROUP)
+        Tough.apply(ped,l.m.id)
+        l.hp_seen,l.hurt_at,l.heal_acc=nil,nil,nil
         local list=l.m.outfits
         local pick=outfit_index(l)
         if list and list[pick] then dress(l,list[pick].hash) end
@@ -3036,37 +3320,49 @@ local function spawn_home(l: Live,spot: {number},site: string?)
     end)
 end
 
--- Only nearby residents with their own voice lines on the player's floor take
--- part. One shared timer per room. Voiced only: no subtitles.
+-- Everyone near you on your floor takes part, wherever they are: residents at
+-- their spots and whoever is with you. One shared timer, a line every 20 to
+-- 32 s while someone's around, answered half the time when someone else is there.
+-- Someone whose voice has none of these lines (three tries in a row with
+-- nothing playing) sits it out so they don't use up turns. Voiced only.
 local Chatter={
-    speakers={raul=true,nicole=true,andrea=true,karim=true} :: {[string]:boolean},
     deadline=0, last="", used={} :: {[string]:number},
+    misses={} :: {[string]:number}, works={} :: {[string]:boolean},
 }
 type Exchange={speaker:Live, listener:Live?, cue:number, due:number, stage:string}
 local pending: Exchange?=nil
 
-function Chatter.voice(l:Live,cue:number):boolean
-    -- Build 1.0.2.1 speech request, hash-only, default voice, standard priority.
-    -- Contexts and standard parameter from the installed Menyoo speech table.
+local SPEECH_STANDARD, SPEECH_FORCE = 0x3CA9FB81, 0xF85DD899 -- SPEECH_PARAMS_STANDARD / _FORCE
+
+local function speak(l:Live,cue:number,params:number):boolean
     local request=buffer.create(96)
     buffer.writeu32(request,16,cue)
-    buffer.writeu32(request,28,0x3CA9FB81)
+    buffer.writeu32(request,28,params)
     local ok,accepted=call("AUDIO::PLAY_PED_AMBIENT_SPEECH_NATIVE","h,sbuf->b",l.ped,request)
     return ok and accepted==true
 end
 
+function Chatter.voice(l:Live,cue:number):boolean
+    -- Build 1.0.2.1 speech request, hash-only, default voice. Standard priority
+    -- first; someone busy in a scenario (smoking, leaning, drinking) turns that
+    -- down, so they're asked again with the forced one.
+    if speak(l,cue,SPEECH_STANDARD) then return true end
+    return speak(l,cue,SPEECH_FORCE)
+end
+
 function Chatter.present(l:Live,here:Pos):boolean
     local p=l.ped
-    if not Chatter.speakers[l.m.id] or l.phase~="home" or l.hqCheck or not p or not exists(p) or is_dead(p) then return false end
+    if (l.phase~="home" and l.phase~="with_you") or l.hqCheck or not p or not exists(p) or is_dead(p) then return false end
+    if not Chatter.works[l.m.id] and (Chatter.misses[l.m.id] or 0)>=3 then return false end
     local at=pos_of(p)
-    return at~=nil and math.abs(here.z-at.z)<1.4 and distance(here,at)<9
+    return at~=nil and math.abs(here.z-at.z)<3 and distance(here,at)<20
 end
 
 function Chatter.tick(here:Pos?,now:number)
     local e=pending
     if not here then
         pending=nil
-        Chatter.deadline=math.max(Chatter.deadline,now+5)
+        Chatter.deadline=math.max(Chatter.deadline,now+3)
         return
     end
     if not e and now<Chatter.deadline then return end
@@ -3083,9 +3379,11 @@ function Chatter.tick(here:Pos?,now:number)
     end
     if e and e.stage=="check" then
         local _,playing=call("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",e.speaker.ped)
+        local sid=e.speaker.m.id
         if playing then
-            log("HQ voice playing "..e.speaker.m.id)
-            if e.listener and (e.cue==0x9C023ECA or e.cue==0x9123729A) and math.random()<0.65 then
+            if not Chatter.works[sid] then log("chatter: "..sid.." has lines") end
+            Chatter.works[sid],Chatter.misses[sid]=true,0
+            if e.listener and (e.cue==0x9C023ECA or e.cue==0x9123729A) and math.random()<0.5 then
                 e.stage="waitVoice"
                 e.due=now+1.7
             else
@@ -3093,12 +3391,18 @@ function Chatter.tick(here:Pos?,now:number)
             end
             return
         end
+        if not Chatter.works[sid] then
+            Chatter.misses[sid]=(Chatter.misses[sid] or 0)+1
+            if Chatter.misses[sid]==3 then log("chatter: "..sid.." has no lines for these cues; sitting out") end
+        end
+        Chatter.deadline=math.min(Chatter.deadline,now+1) -- someone else, soon
         pending=nil
         return
     end
     if e and e.stage=="checkReply" and e.listener then
         local _,playing=call("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",e.listener.ped)
-        if playing then log("HQ voice reply "..e.listener.m.id) end
+        local lid=e.listener.m.id
+        if playing then Chatter.works[lid]=true end
         pending=nil
         return
     end
@@ -3109,7 +3413,7 @@ function Chatter.tick(here:Pos?,now:number)
             local _,talking=call("AUDIO::IS_ANY_SPEECH_PLAYING","h->b",l.ped)
             if talking then
                 pending=nil
-                Chatter.deadline=math.max(Chatter.deadline,now+8)
+                Chatter.deadline=math.max(Chatter.deadline,now+4)
                 return
             end
             table.insert(list,l)
@@ -3126,21 +3430,27 @@ function Chatter.tick(here:Pos?,now:number)
         return
     end
     if not e then
-        Chatter.deadline=math.max(Chatter.deadline,now+6)
-        if #list==0 or (#list>1 and math.random()>0.70) then return end
+        Chatter.deadline=math.max(Chatter.deadline,now+2)
+        if #list==0 then return end
         local index=math.random(#list)
         if #list>1 and list[index].m.id==Chatter.last then index=index%#list+1 end
         local speaker=table.remove(list,index)
         local listener=if #list>0 then list[math.random(#list)] else nil
         local id=speaker.m.id
-        local n=math.random(4)
-        if n==Chatter.used[id] then n=n%4+1 end
+        -- Each speaker works through their lines in turn, so none comes round
+        -- again until the others have had theirs.
+        local n=((Chatter.used[id] or math.random(4)) % 4)+1
         Chatter.used[id],Chatter.last=n,id
-        Chatter.deadline=now+math.random(19,33)
+        Chatter.deadline=now+math.random(20,32)
         local cues={0x9C023ECA,0x9123729A,0x697B520F,0x8A9AE125}
-        local cue=if speaker.job=="greet" then cues[2] else cues[n]
-        if Chatter.voice(speaker,cue) then
-            pending={speaker=speaker,listener=listener,cue=cue,due=now+0.45,stage="check"}
+        local first=if speaker.job=="greet" then 2 else n
+        -- A line the game won't play again so soon is swapped for another.
+        for k=0,#cues-1 do
+            local cue=cues[(first-1+k)%#cues+1]
+            if Chatter.voice(speaker,cue) then
+                pending={speaker=speaker,listener=listener,cue=cue,due=now+0.45,stage="check"}
+                return
+            end
         end
         return
     end
@@ -3205,6 +3515,7 @@ local function tick_hq(dt: number)
         end
         if ped and exists(ped) then
             if is_dead(ped) then to_hospital(l) continue end
+            Tough.heal(l,ped,dt)
             local at=pos_of(ped)
             if at then
                 if l.hqCheck and now>=l.hqCheck then
@@ -3228,12 +3539,22 @@ local function tick_hq(dt: number)
         end
     end
     local quiet=talk.wait>0 or app.open or UI.is_open(page) or phone_out()
-    Chatter.tick(if indoors and not quiet and not pressed then world else nil,vise.perf.now_ms()/1000)
+    Chatter.tick(if world and not quiet and not pressed then world else nil,vise.perf.now_ms()/1000)
     if quiet then closest=nil end
     if pressed then
         local selected=talk.owner
         remove_talk()
-        if selected and selected==closest then take_resident(selected) end
+        if selected and selected==closest and pay_fee(selected) then
+            if take_resident(selected) then
+                local t=vise.perf.now_ms()/1000
+                if t-(selected.talked_at or -CHAT_EVERY_S)>=CHAT_EVERY_S then
+                    selected.talked_at=t
+                    add_bond(selected,BOND_CHAT,"talk")
+                end
+            else
+                refund_fee(selected)
+            end
+        end
         return
     end
     if talk.id and (talk.owner~=closest or not Prompt.exists(talk.id)) then remove_talk() end
@@ -3267,6 +3588,7 @@ vise.on_tick(function(dt: number)
     end
     UI.tick(dt)
     GameUI.update()
+    Notice.update()
     local dir_t0 = vise.perf.now_ms()
     director:tick(dt)
     last_dir_ms = vise.perf.now_ms() - dir_t0
