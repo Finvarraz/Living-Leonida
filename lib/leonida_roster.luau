@@ -264,6 +264,19 @@ local LORI_OUTFITS: { Outfit } = {
     { hash = 0x1751A103, name = "Red Off-Shoulder Top", pic = "crew_assets/outfits/lori_13.jpg" },
 }
 
+-- Mandy's outfits: all 9 the game lists for cs_mandy.
+local MANDY_OUTFITS: { Outfit } = {
+    { hash = 0xEFE7506B, name = "White Knot Tank, Denim Shorts", pic = "crew_assets/outfits/mandy_01.jpg" },
+    { hash = 0x022CF4F6, name = "Leopard Bikini", pic = "crew_assets/outfits/mandy_02.jpg" },
+    { hash = 0x1C412922, name = "White Tank, Rust Shorts", pic = "crew_assets/outfits/mandy_03.jpg" },
+    { hash = 0x1560278D, name = "Coral Tee, Biker Shorts", pic = "crew_assets/outfits/mandy_04.jpg" },
+    { hash = 0xAB2B81A2, name = "Red Halter, Shades", pic = "crew_assets/outfits/mandy_05.jpg" },
+    { hash = 0x363FAAA8, name = "Blue Hoodie, Biker Shorts", pic = "crew_assets/outfits/mandy_06.jpg" },
+    { hash = 0xED9ECA8E, name = "Grey Tank, Denim Shorts", pic = "crew_assets/outfits/mandy_07.jpg" },
+    { hash = 0xFC115DA0, name = "Pink Top, Aviators", pic = "crew_assets/outfits/mandy_08.jpg" },
+    { hash = 0xA63DB1FA, name = "Orange Tie Top, White Shorts", pic = "crew_assets/outfits/mandy_09.jpg" },
+}
+
 -- Niko's outfits: all 3 the game lists for cs_hitman, his cameo look first.
 local NIKO_OUTFITS: { Outfit } = {
     { hash = 0xD02B4B9B, name = "Suede Jacket, Turtleneck", pic = "crew_assets/outfits/niko_02.jpg" },
@@ -321,6 +334,9 @@ local CREW: { Member } = L.fill(L.CREW, {
     { id="lori", name="Lori", model="cs_lori_heder", him="her", role="Brian's wife",
       bio="Runs the house while Brian's out on the water. Usually in the yard.",
       face="crew_assets/lori_face.png", outfits=LORI_OUTFITS },
+    { id="mandy", name="Mandy", model="cs_mandy", him="her", role="Brian's tenant",
+      bio="Rents one of Brian's places in Key Lento. Always behind on the rent, and something in the house is always broken.",
+      face="crew_assets/mandy_face.png", outfits=MANDY_OUTFITS },
     -- Niko Bellic's GTA VI cameo, credited as "The Hitman" (cs_hitman; cs_the_hitman
     -- is someone else). Calling him from his card opens the secure line (jobs).
     { id="niko", name="Niko", model="cs_hitman", him="him", role="Hitman",

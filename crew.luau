@@ -25,7 +25,12 @@
 --   leonida_chatter    residents talking to each other
 --   leonida_secure     the encrypted line (Niko's messages and offers)
 --   leonida_story      story beats: lore texts on the secure line by chapter (Raul's return)
+--   leonida_texts      text conversations with the crew, written in leonida_chats
+--   leonida_pickup     someone waiting to be picked up (spots: leonida_spots)
 --   leonida_cover      backup when you draw on someone: crew cover the people around
+--   leonida_reply      followers answering when you lock on and talk to them
+--   leonida_give       handing a follower the drink in your hand
+--   leonida_dance      followers dancing when you do
 --   leonida_jobs       Niko's contracts
 --   leonida_app        the Crew app on the phone, notification cards, the fallback page
 --   leonida_devtools   temporary test tools (left out of releases)
@@ -44,9 +49,15 @@ require("leonida_bonds")
 require("leonida_abilities")
 require("leonida_places")
 require("leonida_chatter")
+require("leonida_who")
 require("leonida_secure")
 require("leonida_story")
+require("leonida_texts")
+require("leonida_pickup")
 require("leonida_cover")
+require("leonida_reply")
+require("leonida_give")
+require("leonida_dance")
 require("leonida_jobs")
 require("leonida_app")
 -- Test tools: not in releases.
@@ -112,6 +123,10 @@ for _, m in CREW do
         diag_s = 0,
     })
 end
+-- Everywhere the crew is listed, it's by name.
+table.sort(crew, function(a: any, b: any)
+    return string.lower(a.m.name) < string.lower(b.m.name)
+end)
 
 local function set_phase(l: Live, phase: Phase)
     if l.phase ~= phase then
@@ -228,6 +243,7 @@ local function to_hospital(l: Live)
     if talk.owner == l then L.remove_talk() end
     if l.phase == "with_you" or l.phase == "coming" then
         L.add_bond(l, L.BOND_DOWN, "went down")
+        L.Texts.happened(l.m.id, "hurt")
         Notice.show(string.format("%s is down and out of action for %d minutes.", l.m.name, HOSPITAL_MINUTES), 5)
     end
     l.paid = nil
@@ -421,6 +437,21 @@ make_blip = function(l: Live, ped: string): (number?, boolean)
     return pid, true
 end
 
+-- Puts the pairing back after a talk (leonida_reply), and their place in your
+-- group if the pause cost them it. True once they're paired with you again.
+L.pair_again = function(ped: string, me: string): boolean
+    if not join_buddy(ped, me) then
+        return false
+    end
+    local group = ViseHelpers.get_ped_group_index(me)
+    if group ~= nil and not is_member(ped, group) then
+        ViseHelpers.set_ped_as_group_member(ped, group)
+        ViseHelpers.set_ped_never_leaves_group(ped, true)
+        log("back in your group after a talk: " .. tostring(is_member(ped, group)))
+    end
+    return true
+end
+
 -- Weapons --------------------------------------------------------------------------------
 -- Semi-random loadouts: each time they join you they carry a sidearm and one
 -- main gun, its kind picked by ARMS_ODDS, the gun itself at random within it.
@@ -601,8 +632,7 @@ local function arrival_spot(): (Pos?, number)
     local fallback: Pos? = nil
     for _, dist in SPAWN_DISTANCES do
         for _, deg in SPAWN_ANGLES do
-            -- Headings are degrees, 0 = north (+y), counter-clockwise.
-            local behind = math.rad(heading + 180 + deg)
+            local behind = heading + math.rad(180 + deg)
             local x = at.x - math.sin(behind) * dist
             local y = at.y + math.cos(behind) * dist
             local ok_h, gz = call("PATH::GET_APPROX_HEIGHT_FOR_POINT", "f32,f32->f32", x, y)
@@ -611,13 +641,13 @@ local function arrival_spot(): (Pos?, number)
                 local ok_r, road = call("PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z)
                 local p = { x = x, y = y, z = z + 0.5 }
                 if ok_r and road == true then
-                    return p, math.rad(heading)
+                    return p, heading
                 end
                 fallback = fallback or p
             end
         end
     end
-    return fallback, math.rad(heading)
+    return fallback, heading
 end
 
 local function arrive(l: Live)
@@ -720,6 +750,9 @@ end
 L.take_resident = take_resident
 
 local function call_over(l: Live)
+    if l.phase == "waiting" then
+        L.Pickup.called(l)
+    end
     if l.phase ~= "home" then
         return
     end
@@ -1014,6 +1047,12 @@ local function keep_walking_with_you(l: Live, ped: string, me: string, dt: numbe
     if (l.engaged_until or 0) > vise.time.clock() then
         return -- just sent into a fight (leonida_cover): let the game's combat take hold
     end
+    if L.Reply.holds(l) then
+        return -- you're talking (leonida_reply): the game has them facing you
+    end
+    if L.Dance.holds(l) then
+        return -- dancing with you (leonida_dance)
+    end
     l.enter_retry_s = (l.enter_retry_s or 0) - dt
     l.follow_check_s = (l.follow_check_s or 0) - dt
     if l.follow_check_s > 0 then
@@ -1049,7 +1088,7 @@ local function tick_member(l: Live, dt: number)
         end
         return
     end
-    if phase == "home" or phase == "spawning" then
+    if phase == "home" or phase == "spawning" or phase == "waiting" then
         return
     end
     if phase == "with_you" then
@@ -1194,6 +1233,7 @@ local function restore(reason: string)
 end
 
 vise.events.on("vise.mods.restore_all", function()
+    L.Pickup.cancel("restore all")
     restore("restore_all")
     log("restore_all: crew sent away")
 end)
@@ -1208,6 +1248,7 @@ vise.on_unload(function(reason: string)
     L.release_previews()
     -- A job in progress ends with the script (its blips and target go too).
     Jobs.finish("off")
+    L.Pickup.unload()
     -- Niko's Contacts row goes with the script.
     local phone = type(vise.gameui) == "table" and (vise.gameui :: any).phone
     if type(phone) == "table" and type(phone.contact_clear) == "function" then
@@ -1326,9 +1367,15 @@ vise.on_tick(function(dt: number)
     GameUI.update()
     Notice.update()
     Ability.watch(dt)
+    L.Who.tick()
     Secure.tick(dt)
     L.Story.tick(dt)
+    L.Texts.tick()
+    L.Pickup.tick()
     L.Cover.tick(dt)
+    L.Reply.tick()
+    L.Give.tick()
+    L.Dance.tick()
     Jobs.tick(dt)
     local dir_t0 = vise.perf.now_ms()
     director:tick(dt)
@@ -1355,4 +1402,11 @@ vise.on_tick(function(dt: number)
     end
 end)
 
-log(string.format("loaded: %d in the crew", #crew))
+do
+    local names = {} :: { string }
+    for _, l in crew do
+        table.insert(names, l.m.name)
+    end
+    L.Pickup.resume()
+    log(string.format("loaded: %d in the crew (%s)", #crew, table.concat(names, ", ")))
+end

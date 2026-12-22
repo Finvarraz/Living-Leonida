@@ -56,7 +56,7 @@ local Ability = L.fill(L.Ability, {
             desc = "Once you've lost the cops, he swaps the plates and gets your vehicle off the police hot "
                 .. "list, so officers stop recognising it." },
         -- Raul moves whatever you take for more: while he's with you, money you
-        -- earn comes with 20% on top (10% until you're friends; Ability.watch).
+        -- earn comes with more on top (Ability.raul_rate, Ability.watch).
         raul = { name = "Raul's cut", level = 3, cooldown_s = 0, passive = true,
             desc = "Bring him along and he moves whatever you take for more. Nothing to press." },
     } :: { [string]: AbilityDef },
@@ -98,9 +98,7 @@ function Ability.info(l: Live): (string, { { string } }, string)
     if ab.passive then
         local pct = math.floor(Ability.raul_rate(l) * 100 + 0.5)
         table.insert(rows, { "Pays", string.format("%d%% extra on what you earn", pct) })
-        if not Ability.friends(l) then
-            note = string.format("20%% once you're %s.", friends_as)
-        end
+        note = Ability.raul_later(l)
     else
         local parts = {}
         for _, p in ab.prices or {} do
@@ -119,9 +117,15 @@ function Ability.info(l: Live): (string, { { string } }, string)
     return ab.desc, rows, note
 end
 
--- Raul's cut: 20% once you're friends, 10% until then.
+-- Raul's cut: 10%, 50% once you're friends, 75% as family.
 function Ability.raul_rate(l: Live): number
-    return if Ability.friends(l) then 0.2 else 0.1
+    return if L.bond_level(l.saved) >= #BOND_LEVELS then 0.75 elseif Ability.friends(l) then 0.5 else 0.1
+end
+
+-- What it goes up to next, and when ("" at the top).
+function Ability.raul_later(l: Live): string
+    local rate = Ability.raul_rate(l)
+    return if rate >= 0.75 then "" elseif rate >= 0.5 then "75% once you're family." else "50% once you're friends."
 end
 
 -- Your ped and your wanted stars (0 when they can't be read).
@@ -272,7 +276,8 @@ end
 -- Raul: on whenever he's with you.
 Ability.list.raul.need = function(l: Live): (string, string, number, string)
     local pct = math.floor(Ability.raul_rate(l) * 100 + 0.5)
-    local later = if Ability.friends(l) then "" else " 20% once you're friends."
+    local later = Ability.raul_later(l)
+    later = if later ~= "" then " " .. later else ""
     if l.phase == "with_you" and not on_mission() then
         return "active", string.format("Active: everything you earn pays %d%% more.%s", pct, later), 0,
             Ability.list.raul.name
@@ -320,7 +325,7 @@ end
 
 -- Raul's cut, once a second and only while he's unlocked and with you (no
 -- native calls otherwise): your money is read across cash, bank and stash, so
--- moving it between them isn't earning; a rise of $100 or more gets 20% on top,
+-- moving it between them isn't earning; a rise of $100 or more gets his rate on top,
 -- paid into the account it landed in.
 function Ability.watch(dt: number)
     local cut = Ability.cut

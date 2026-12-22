@@ -7,7 +7,8 @@
 -- fire. Fire, and they go for whoever you were aiming at; the game's own combat
 -- takes it from there. Four seconds without aiming at anyone and they stand
 -- down and walk with you again. Nothing happens until you aim at someone, so
--- sneaking in stays quiet. Each one stands a few metres off the person they
+-- sneaking in stays quiet, and so does locking on or aiming with a drink or
+-- nothing in your hands. Each one stands a few metres off the person they
 -- cover, so they spread round the room; with two or more, the one nearest
 -- the door you came in by watches it. Like Lucia, they draw 2-5 s after you do, wherever
 -- you are. When your gun is away and they're not covering or
@@ -92,8 +93,36 @@ local function ours(ped: string): boolean
     return okp and partner == ped
 end
 
+-- Whether `ped` has nothing in their hands (nil when it can't be read).
+local function empty_handed(ped: string): boolean?
+    local okd, bare = call("WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH", "h->i32", ped)
+    local out = buffer.create(8)
+    local okc, got = call("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", ped, out, 0, true)
+    if not okd or type(bare) ~= "number" or not okc then
+        return nil
+    end
+    if got ~= true then
+        return true
+    end
+    return buffer.readu32(out, 0) == bit32.band(bare, 0xFFFFFFFF)
+end
+
+-- Whether what's in your hands is a weapon. A drink isn't: aiming one (to throw
+-- it) or locking on empty-handed threatens nobody.
+local AIMING_ITEM, HOLDING_ITEM = 1865178390, 1139749282 -- item states seen with a beer in hand
+local function threatening(me: string): boolean
+    if empty_handed(me) == true then
+        return false
+    end
+    local ok, state = call("TASK::GET_ITEM_INTERACTION_STATE", "h->i32", me)
+    return not (ok and (state == AIMING_ITEM or state == HOLDING_ITEM))
+end
+
 -- The person you're aiming at, if any.
-local function aimed_at(): string?
+local function aimed_at(me: string): string?
+    if not threatening(me) then
+        return nil
+    end
     local okid, pid = call("PLAYER::PLAYER_ID", "->u64")
     if not okid then
         return nil
@@ -141,20 +170,7 @@ local function people_near(me: string): { string }
     end
     return out
 end
-
--- Whether `ped` has nothing in their hands (nil when it can't be read).
-local function empty_handed(ped: string): boolean?
-    local okd, bare = call("WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH", "h->i32", ped)
-    local out = buffer.create(8)
-    local okc, got = call("WEAPON::GET_CURRENT_PED_WEAPON", "h,buf,i32,b->b", ped, out, 0, true)
-    if not okd or type(bare) ~= "number" or not okc then
-        return nil
-    end
-    if got ~= true then
-        return true
-    end
-    return buffer.readu32(out, 0) == bit32.band(bare, 0xFFFFFFFF)
-end
+L.people_near = people_near
 
 -- With your gun out, the nearest intimidated person within reach (a store
 -- hold-up aims for you, and that isn't reported as aiming). Looked for once a
@@ -499,7 +515,7 @@ function Cover.tick(dt: number)
             engage(team, t)
         end
     end
-    local aim = aimed_at()
+    local aim = aimed_at(me)
     if aim == nil then
         aim = held_up(me, now)
     end
@@ -507,6 +523,7 @@ function Cover.tick(dt: number)
         if aim ~= Cover.target then
             log("cover: you're aiming at someone")
             Cover.target, Cover.fired = aim, false
+            L.Texts.held_up() -- money coming in soon after makes it a heist
             Cover.until_s, Cover.redo_at = now + Cover.HOLD_S, now + 1
             assign(team, me, aim)
         end

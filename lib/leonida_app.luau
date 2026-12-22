@@ -40,6 +40,8 @@ local function status_text(l: Live): string
         return string.format("In hospital (%d min)", mins)
     elseif p == "called" or p == "spawning" or p == "coming" then
         return "On the way"
+    elseif p == "waiting" then
+        return "Waiting for you"
     elseif p == "with_you" then
         return if riding_with_you(l) then "Riding with you" else "With you"
     elseif p == "leaving" then
@@ -53,7 +55,7 @@ local function status_text(l: Live): string
     if l.m.id=="pete" or l.m.id=="drequan" then return "At his usual spot" end
     if l.m.id=="vicki" then return "At Delights" end
     if l.m.id=="cal" then return "At the Rusty Anchor" end
-    if l.m.id=="lori" then return "At home" end
+    if l.m.id=="lori" or l.m.id=="mandy" then return "At home" end
     return if l.ped ~= nil then "At the hideout" else "Available"
 end
 
@@ -62,7 +64,7 @@ local function detail_body(l: Live): string
     local p = l.phase
     if p == "home" and on_mission() then
         table.insert(lines, "Can't be reached during a mission.")
-    elseif p == "home" then
+    elseif p == "home" or p == "waiting" then
         table.insert(lines, "Select to call " .. l.m.him .. " over.")
     elseif p == "with_you" or p == "coming" or p == "called" or p == "spawning" then
         table.insert(lines, "Select to send " .. l.m.him .. " home.")
@@ -79,7 +81,7 @@ end
 
 local function select_member(l: Live)
     local p = l.phase
-    if p == "home" and not on_mission() then
+    if (p == "home" or p == "waiting") and not on_mission() then
         UI.choose(l.m.name, "Call " .. l.m.him .. " over?", { "Call" }, function(i: number?)
             if i == 1 then
                 L.call_over(l)
@@ -111,13 +113,13 @@ end
 local crew_list: any = nil
 
 local function rows(): { any }
-    local out: { any } = { UI.header("Your crew") }
+    local out: { any } = { UI.header("Your contacts") }
     for _, l in crew do
         if l.m.line then
             continue -- the secure line is in the phone app only
         end
         local p = l.phase
-        local selectable = (p == "home" and not on_mission()) or p == "called" or p == "spawning"
+        local selectable = ((p == "home" or p == "waiting") and not on_mission()) or p == "called" or p == "spawning"
             or p == "coming" or p == "with_you"
         table.insert(out, UI.action(l.m.name, function()
             select_member(l)
@@ -140,7 +142,7 @@ L.page = UI.page({
 L.page.refresh = function(_self: any)
     crew_list:set_rows(rows())
 end
-crew_list = L.page:add_tab({ name = "Crew", rows = {} })
+crew_list = L.page:add_tab({ name = "Contacts", rows = {} })
 
 -- The Crew app on the phone ----------------------------------------------------------------
 -- Tapping the tile puts Crew on the phone's own screen while the phone stays in
@@ -301,14 +303,14 @@ end
 
 local function selectable(l: Live): boolean
     local p = l.phase
-    return (p == "home" and not on_mission()) or p == "called" or p == "spawning" or p == "coming" or p == "with_you"
+    return ((p == "home" or p == "waiting") and not on_mission()) or p == "called" or p == "spawning" or p == "coming" or p == "with_you"
 end
 
 local function status_color(l: Live): { number }
     local p = l.phase
     if p == "with_you" then
         return C.green
-    elseif p == "called" or p == "spawning" or p == "coming" or p == "leaving" then
+    elseif p == "called" or p == "spawning" or p == "coming" or p == "leaving" or p == "waiting" then
         return C.amber
     elseif p == "hospital" then
         return C.red
@@ -324,7 +326,7 @@ local function card_action(l: Live): (string?, string?)
     if l.m.line then
         return "Call", nil -- the secure line, even mid-mission
     end
-    if p == "home" then
+    if p == "home" or p == "waiting" then
         if on_mission() then
             return nil, "Can't be reached during a mission."
         end
@@ -483,8 +485,8 @@ function View.list(x: number, y: number, w: number, h: number, pad: number)
             with_you += 1
         end
     end
-    local sub = if with_you > 0 then string.format("%d with you", with_you)
-        else string.format("%d in your crew", #crew)
+    local sub = L.Who.name() .. "'s phone  ·  " .. (if with_you > 0 then string.format("%d with you", with_you)
+        else string.format("%d contacts", #crew))
     UI.text(sub, x + pad, y + h * 0.075 + title_cap + h * 0.022, { size = cap(h * 0.022), color = C.muted,
         capline = true })
     -- The tabs: everyone, or just those with an ability. Left/Right switch.
@@ -492,7 +494,7 @@ function View.list(x: number, y: number, w: number, h: number, pad: number)
     local ty = y + h * 0.17
     local tw = (w - pad * 2) / 3
     Draw.round_rect(x + pad, ty, w - pad * 2, th, th / 2, C.faint)
-    for i, tab in { { "Crew", "crew" }, { "Abilities", "abilities" }, { "Messages", "secure" } } do
+    for i, tab in { { "Contacts", "crew" }, { "Abilities", "abilities" }, { "Messages", "secure" } } do
         local name, id = tab[1], tab[2]
         local on = id == app.tab
         local tx = x + pad + (i - 1) * tw
@@ -1272,6 +1274,7 @@ local function tick_app(dt: number)
     elseif app.view == "thread" then
         local id = app.thread or "niko"
         local offer = Secure.pending(id)
+        local ask = if offer == nil and L.Texts ~= nil then L.Texts.ask(id) else nil
         local step = Draw.height() * 0.06
         if action_pressed("back") then
             L.play_sound("back")
@@ -1284,6 +1287,14 @@ local function tick_app(dt: number)
             L.play_sound("move")
         elseif offer ~= nil and not Secure.typing(id) and action_pressed("accept") then
             Secure.reply(id, app.tbtn == 1)
+        elseif ask ~= nil and action_pressed("accept") then
+            L.Texts.pick(id, math.min(app.tbtn, #ask))
+        elseif ask ~= nil and app.tscroll == 0 and app.tbtn > 1 and action_pressed("up") then
+            app.tbtn = math.min(app.tbtn, #ask) - 1 -- through your replies first, then up the thread
+            L.play_sound("move")
+        elseif ask ~= nil and app.tscroll == 0 and app.tbtn < #ask and action_pressed("down") then
+            app.tbtn += 1
+            L.play_sound("move")
         elseif action_pressed("up") then
             app.tscroll = math.min(Secure.max_scroll, app.tscroll + step)
         elseif action_pressed("down") then
@@ -1292,7 +1303,7 @@ local function tick_app(dt: number)
     elseif app.view == "outfits" then
         local l = app.member
         local list = if l ~= nil then l.m.outfits else nil
-        if l == nil or list == nil or #list == 0 or l.phase ~= "home" then
+        if l == nil or list == nil or #list == 0 or (l.phase ~= "home" and l.phase ~= "waiting") then
             app.view = if l ~= nil then "card" else "list"
             return
         end

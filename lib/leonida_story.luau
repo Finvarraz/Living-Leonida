@@ -82,11 +82,14 @@ function Story.add_contact(id: string)
 end
 
 -- Senders whose beats came before this load keep their thread on the tab.
-for _, b in Story.beats do
-    if done(b.id) then
-        Story.add_contact(b.from)
+function Story.list_contacts()
+    for _, b in Story.beats do
+        if done(b.id) then
+            Story.add_contact(b.from)
+        end
     end
 end
+Story.list_contacts()
 
 -- Your chapter now: the highest chapter among the active story nodes the
 -- mission list knows (nil if the story can't be read).

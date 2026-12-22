@@ -29,7 +29,7 @@ local BOND_LEVELS: { BondLevel } = L.fill(L.BOND_LEVELS, {
 -- Cal are Jason's own people and come for nothing.
 local RECRUIT_FEE: { [string]: number } = {
     raul = 12000, andrea = 10000, karim = 5000, nicole = 7000, felipe = 7000,
-    vicki = 1200, pete = 5000, drequan = 1500,
+    vicki = 1200, pete = 5000, drequan = 1500, mandy = 500,
     niko = 20000,
 }
 local BOND_TIME_S = 30
@@ -64,6 +64,7 @@ L.recruit_fee = recruit_fee
 
 local function add_bond(l: Live, points: number, why: string)
     local before = bond_level(l.saved)
+    local rate = Ability.raul_rate(l)
     l.saved.bond = math.max(0, l.saved.bond + points)
     store(l.m, l.saved)
     local after, lv = bond_level(l.saved)
@@ -77,8 +78,12 @@ local function add_bond(l: Live, points: number, why: string)
             elseif fee == 0 then " " .. l.m.name .. " comes along for free now."
             else " Bringing " .. l.m.him .. " along now costs " .. Cash.format(fee) .. "."
         local ab = Ability.list[l.m.id]
-        if ab ~= nil and after >= ab.level and before < ab.level and not l.saved.unlocked then
-            perk ..= " " .. ab.name .. (if ab.passive then " pays the full 20% now." else " costs half now.")
+        if ab ~= nil and ab.passive then
+            if Ability.raul_rate(l) > rate then
+                perk ..= string.format(" %s pays %d%% now.", ab.name, math.floor(Ability.raul_rate(l) * 100 + 0.5))
+            end
+        elseif ab ~= nil and after >= ab.level and before < ab.level and not l.saved.unlocked then
+            perk ..= " " .. ab.name .. " costs half now."
         end
         Notice.show("You and " .. l.m.name .. " are now " .. string.lower(lv.name) .. "." .. perk, 5)
     end

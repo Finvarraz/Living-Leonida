@@ -51,11 +51,12 @@ local Spot={
     pete={-2750.23022,-4259.73926,1.32830,5.03300},
     dre={-691.25018,1203.95813,5.68473,2.52705},
     cal={-2256.35059,-5270.11963,3.98867,0.03875}, -- the Rusty Anchor
-    lori={-1913.30493,-5378.70654,3.62088,0.06718}, -- Brian's house
+    lori={-1913.30493,-5378.70654,3.62088,3.84913}, -- Brian's house
+    mandy={-2217.91016,-5452.53271,2.70067,5.98913}, -- her place in Key Lento
 }
 local function away_from_hq(l: Live): boolean
     return l.m.id=="brian" or l.m.id=="vicki" or l.m.id=="pete" or l.m.id=="drequan" or l.m.id=="cal"
-        or l.m.id=="lori"
+        or l.m.id=="lori" or l.m.id=="mandy"
 end
 L.away_from_hq = away_from_hq
 
@@ -63,6 +64,7 @@ local function mark_resident(l: Live)
     local spot=if l.m.id=="vicki" then Spot.delights elseif l.m.id=="pete" then Spot.pete
         elseif l.m.id=="drequan" then Spot.dre elseif l.m.id=="cal" then Spot.cal
         elseif l.m.id=="lori" then Spot.lori
+        elseif l.m.id=="mandy" then Spot.mandy
         else Brian.spot(Brian.location(l))
     local ok=WorldNav.set_waypoint(spot[1],spot[2],spot[3])
     Notice.show(if ok then "Waypoint set for "..l.m.name.."." else "Waypoint unavailable.",2)
@@ -88,6 +90,7 @@ local hqSpots: {[string]: {number}} = {
     drequan = Spot.dre,
     cal = Spot.cal,
     lori = Spot.lori,
+    mandy = Spot.mandy,
     vicki = Spot.delights,
     felipe = {-341.34958,1683.16943,2.17851,2.41258},
     nicole = {-335.0,1674.35,5.25,1.65},
@@ -102,6 +105,7 @@ local stops: {[string]: {number}} = {
     drequan = {-689.00018,1203.95813, -691.25018,1201.70813, 21},
     cal    = {-2256.35059,-5270.11963, -2256.35059,-5270.11963, 7}, -- stays at the bar
     lori   = {-1913.30493,-5378.70654, -1913.30493,-5378.70654, 14}, -- stays at the house
+    mandy  = {-2217.91016,-5452.53271, -2217.91016,-5452.53271, 28}, -- stays at her place
     pete   = {-2746.23022,-4259.73926, -2754.23022,-4259.73926, 12},
     vicki  = {-6372.10303,3580.34326, -6374.35303,3582.59326, 19},
     felipe = {-343.29814,1682.04443, -341.34958,1680.16943, 26},
@@ -434,7 +438,8 @@ function Hangout.tick(l: Live, at: Pos, here: Pos, now: number, key: string?)
     local place = places[s.place]
     -- Never let him wander off: out of sight he's put back, in sight he walks back.
     local home = places[1]
-    local leash = math.max(HANG_SEARCH, s.search or 0) + 2 -- as far as a placed point may take him
+    -- As far as a placed point may take him: searches start from any of his spots, up to 8 m out.
+    local leash = (if (s.search or 0) > 0 then s.search :: number else HANG_SEARCH) + 10
     if (at.x - home.x) ^ 2 + (at.y - home.y) ^ 2 > leash ^ 2 then
         if s.state ~= "return" then
             log(string.format("hangout: %s strayed to %.1f, %.1f, %.1f", l.m.id, at.x, at.y, at.z))
@@ -571,10 +576,10 @@ local function in_delights(me: string,here: Pos?): boolean
     return inside_location(me,here,Spot.delights,0x4711DF48,0xCB58FA30,-6373.508,3575.684)
 end
 
--- Lori: at the house, at the same distances Brian loads and unloads there.
-local function near_lori(me: string,here: Pos?,loaded: boolean): boolean
+-- Lori and Mandy: at home, at the same distances Brian loads and unloads.
+local function near_home(me: string,here: Pos?,spot: {number},loaded: boolean): boolean
     if not here or on_mission() or screen_busy() or is_dead(me) then return false end
-    return Brian.range(here,Spot.lori)<=(if loaded then Brian.unload else Brian.spawn)
+    return Brian.range(here,spot)<=(if loaded then Brian.unload else Brian.spawn)
 end
 local function at_dre(me: string,here: Pos?): boolean
     return inside_location(me,here,Spot.dre,0x777C722A,0xCE36ABD4,-688.680,1209.730)
@@ -626,6 +631,8 @@ Hangout.sites={
         acts={"stand_smoke","stand_cellphone","stand_armscrossed","stand_generic","stand_wait"}},
     lori={spot=Spot.lori,rings={2,3,4.5},stay={15,30},move=0.75,search=45,
         acts={"stand_cellphone","stand_armscrossed","stand_wait","stand_generic","stand_smoke"}},
+    mandy={spot=Spot.mandy,rings={2,3,4.5},stay={15,30},move=0.75,search=20, -- close to home
+        acts={"stand_cellphone","stand_smoke","stand_armscrossed","stand_generic","stand_wait"}},
     vicki={spot=Spot.delights,rings={2,3,4.5},stay={15,30},move=0.75,search=45,
         acts={"stand_drink_drunk","stand_cheer_drink","stand_cellphone","stand_smoke","stand_generic"}},
 }
@@ -757,7 +764,7 @@ local function spawn_home(l: Live,spot: {number},site: string?)
             elseif l.m.id=="pete" then near_pete(me,pos_of(me),false)
             elseif l.m.id=="drequan" then at_dre(me,pos_of(me))
             elseif l.m.id=="cal" then at_anchor(me,pos_of(me))
-            elseif l.m.id=="lori" then near_lori(me,pos_of(me),false)
+            elseif l.m.id=="lori" or l.m.id=="mandy" then near_home(me,pos_of(me),Spot[l.m.id],false)
             elseif l.m.id=="vicki" then in_delights(me,pos_of(me)) else in_hq(me))
         if l.phase~="home" or l.ped~=nil or not allowed then
             director:delete(ped)
@@ -810,7 +817,7 @@ local function tick_hq(dt: number)
         local present=if l.m.id=="vicki" then delights
             elseif l.m.id=="drequan" then me and at_dre(me,world)
             elseif l.m.id=="cal" then me and at_anchor(me,world)
-            elseif l.m.id=="lori" then me and near_lori(me,world,l.ped~=nil)
+            elseif l.m.id=="lori" or l.m.id=="mandy" then me and near_home(me,world,Spot[l.m.id],l.ped~=nil)
             elseif l.m.id=="pete" then me and near_pete(me,world,l.ped~=nil)
             else indoors or isBrian
         local here=if present then world else nil

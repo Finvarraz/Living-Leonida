@@ -1,14 +1,15 @@
 --!strict
 -- Living Leonida: the encrypted line.
 --
--- Message threads with secure-line contacts (Niko; story contacts such as Raul
--- join from leonida_story): their lines, offers you can
+-- Message threads (the Messages tab): Niko, story contacts such as Raul (leonida_story)
+-- and the crew's text conversations (leonida_texts): their lines, offers you can
 -- take or turn down, typing and connecting, saving, and drawing the thread in
 -- the Crew app.
 
 local L = require("leonida_core")
 
 local Cash = require("cash")
+local Who = require("leonida_who")
 local Draw = require("ui_kit_draw")
 local UI = require("ui_kit")
 
@@ -21,7 +22,7 @@ type Member = L.Member
 -- The Secure tab's state (functions under "Secure messages").
 local Secure: any = L.fill(L.Secure, {
     order = { "niko" }, -- contacts with a secure thread, as the tab lists them
-    threads = {}, -- id -> thread, loaded on first use
+    threads = {}, -- Who.key(id) -> thread, loaded on first use
     queue = {}, -- replies on their way: { id, text, offer, at }
     connect_until = 0.0, -- "Connecting secure line" until then
     quiet_until = 0.0, -- one notification at a time
@@ -31,7 +32,9 @@ local Secure: any = L.fill(L.Secure, {
 
 type SecureOffer = { title: string, area: string, pay: number, state: string, x: number?, y: number?, z: number? }
 type SecureMsg = { from: string, text: string, hh: number, mm: number, offer: SecureOffer?, shown_at: number? }
-type SecureThread = { msgs: { SecureMsg }, unread: number, intro: boolean, next_offer: number, loaded: boolean }
+type SecureThread = { msgs: { SecureMsg }, unread: number, intro: boolean, next_offer: number, loaded: boolean,
+    last: number, -- when the newest message came (Unix time), for the order of the list
+    chat: { id: string, path: string, sent: number, wait_until: number? }? } -- the conversation going on (leonida_texts)
 
 -- What Niko says. Offers go to a contract once jobs exist.
 Secure.lines = {
@@ -72,16 +75,22 @@ function Secure.clock(): (number, number)
 end
 
 function Secure.thread(id: string): SecureThread
-    local t = Secure.threads[id]
+    local key = Who.key(id)
+    local t = Secure.threads[key]
     if t ~= nil then
         return t
     end
-    t = { msgs = {}, unread = 0, intro = false, next_offer = 0, loaded = true }
-    local ok, v = pcall(vise.storage.get, "secure." .. id)
+    t = { msgs = {}, unread = 0, intro = false, next_offer = 0, loaded = true, last = 0, chat = nil }
+    local ok, v = pcall(vise.storage.get, "secure." .. key)
     if ok and type(v) == "table" then
         local s = v :: any
         t.unread = if type(s.unread) == "number" then s.unread else 0
         t.intro = s.intro == true
+        t.last = if type(s.last) == "number" then s.last else 0
+        if type(s.chat) == "table" and type(s.chat.id) == "string" and type(s.chat.path) == "string" then
+            t.chat = { id = s.chat.id, path = s.chat.path, sent = tonumber(s.chat.sent) or 0,
+                wait_until = tonumber(s.chat.wait_until) }
+        end
         t.next_offer = if type(s.next_offer) == "number" then s.next_offer else 0
         if type(s.msgs) == "table" then
             for _, m in s.msgs do
@@ -96,7 +105,7 @@ function Secure.thread(id: string): SecureThread
             end
         end
     end
-    Secure.threads[id] = t
+    Secure.threads[key] = t
     return t
 end
 
@@ -109,11 +118,47 @@ function Secure.save(id: string)
     for _, m in t.msgs do
         table.insert(msgs, { from = m.from, text = m.text, hh = m.hh, mm = m.mm, offer = m.offer })
     end
-    local ok, err = pcall(vise.storage.set, "secure." .. id, { msgs = msgs, unread = t.unread, intro = t.intro,
-        next_offer = t.next_offer })
+    local ok, err = pcall(vise.storage.set, "secure." .. Who.key(id), { msgs = msgs, unread = t.unread, intro = t.intro,
+        next_offer = t.next_offer, last = t.last, chat = t.chat })
     if not ok then
         log("could not save secure thread " .. id .. ": " .. tostring(err))
     end
+end
+
+-- Gives someone a thread in the list.
+function Secure.add(id: string)
+    if table.find(Secure.order, id) == nil then
+        table.insert(Secure.order, id)
+        Secure.unsorted = true
+    end
+end
+
+-- The threads on this phone: the secure line, and everyone you've texted with.
+function Secure.list_threads()
+    Secure.order = { "niko" }
+    if L.Story ~= nil then
+        L.Story.list_contacts()
+    end
+    for _, m in CREW do
+        local t = Secure.thread(m.id)
+        if #t.msgs > 0 or t.chat ~= nil then
+            Secure.add(m.id)
+        end
+    end
+    Secure.sort()
+end
+
+-- Newest conversation first. Not while the app is open: rows would move under you.
+function Secure.sort()
+    Secure.unsorted = false
+    local place: { [string]: number } = {}
+    for i, id in Secure.order do
+        place[id] = i
+    end
+    table.sort(Secure.order, function(a: string, b: string)
+        local x, y = Secure.thread(a).last, Secure.thread(b).last
+        return if x ~= y then x > y else place[a] < place[b]
+    end)
 end
 
 -- The offer still waiting on an answer, if any.
@@ -151,6 +196,8 @@ function Secure.deliver(id: string, from: string, text: string, offer: SecureOff
     local t = Secure.thread(id)
     local hh, mm = Secure.clock()
     table.insert(t.msgs, { from = from, text = text, hh = hh, mm = mm, offer = offer })
+    t.last = now_s()
+    Secure.unsorted = true
     if from ~= "you" then
         if Secure.visible(id) then
             L.play_sound("secure")
@@ -161,7 +208,8 @@ function Secure.deliver(id: string, from: string, text: string, offer: SecureOff
                 Secure.quiet_until = now + 8
                 local m = Secure.member(id)
                 L.play_sound("secure")
-                Notice.card(if m ~= nil then m.name else id, text, if m ~= nil then m.face else nil, "SECURE MESSAGE")
+                Notice.card(if m ~= nil then m.name else id, text, if m ~= nil then m.face else nil,
+                    if (m ~= nil and m.line) or (L.Story ~= nil and L.Story.replies[id] ~= nil) then "SECURE MESSAGE" else "MESSAGE")
             end
         end
     end
@@ -193,6 +241,9 @@ function Secure.answer(id: string)
     local own = if L.Story ~= nil then L.Story.replies[id] else nil
     if own ~= nil then
         Secure.say(id, own[math.random(1, #own)], nil, 1.6)
+        return
+    end
+    if id ~= "niko" then
         return
     end
     local t = Secure.thread(id)
@@ -281,7 +332,13 @@ function Secure.tick(dt: number)
     local q = Secure.queue[1]
     if q ~= nil and now >= q.at then
         table.remove(Secure.queue, 1)
+        if q.landed ~= nil then
+            q.landed()
+        end
         Secure.deliver(q.id, q.id, q.text, q.offer)
+    end
+    if Secure.unsorted and not app.open then
+        Secure.sort()
     end
     -- Niko introduces the line himself a couple of minutes into free roam.
     local t = Secure.thread("niko")
@@ -341,8 +398,11 @@ end
 function Secure.draw_rows(x: number, top: number, w: number, bottom: number, pad: number, h: number)
     local row_h = h * 0.115
     local d = row_h * 0.62
-    for i, id in Secure.order do
-        local ry = top + (i - 1) * row_h
+    local visible = math.max(1, math.floor((bottom - top) / row_h))
+    local first = math.clamp(app.sel - math.floor(visible / 2), 1, math.max(1, #Secure.order - visible + 1))
+    for i = first, math.min(#Secure.order, first + visible - 1) do
+        local id = Secure.order[i]
+        local ry = top + (i - first) * row_h
         if ry + row_h > bottom then
             break
         end
@@ -376,6 +436,26 @@ function Secure.draw_rows(x: number, top: number, w: number, bottom: number, pad
             Draw.rect(tx, ry + row_h - 1, x + w - pad - tx, 1, C.line)
         end
     end
+end
+
+-- The replies you can pick, one under the other above `bottom`. Returns their top.
+function Secure.draw_replies(options: { any }, x: number, bottom: number, w: number, pad: number, h: number): number
+    local size, ip = L.cap(h * 0.02, "bold"), h * 0.017
+    local wrap = w - pad * 2 - ip * 3
+    local gap = h * 0.01
+    local by = bottom
+    for i = #options, 1, -1 do
+        local _, th = UI.text(options[i].text, 0, 0, { size = size, face = "bold", wrap = wrap, line_gap = h * 0.005,
+            measure = true })
+        local bh = th + ip * 2
+        local on = i == app.tbtn
+        by -= bh
+        Draw.round_rect(x + pad, by, w - pad * 2, bh, math.min(bh / 2, h * 0.028), if on then C.text else C.faint)
+        UI.text(options[i].text, x + pad + ip * 1.5, by + ip, { size = size, face = "bold", wrap = wrap,
+            line_gap = h * 0.005, color = if on then C.ink else C.text })
+        by -= gap
+    end
+    return by + gap
 end
 
 -- Their thread: header, messages newest at the bottom, and the offer's buttons.
@@ -420,6 +500,8 @@ function Secure.draw_thread(x: number, y: number, w: number, h: number, pad: num
         Ability.button("Take the job", x + pad, by, bw, bh, app.tbtn == 1, true)
         Ability.button("Not now", x + pad + bw + pad * 0.4, by, bw, bh, app.tbtn == 2, true)
         foot_t = by - h * 0.015
+    elseif L.Texts ~= nil and L.Texts.ask(id) ~= nil then
+        foot_t = Secure.draw_replies(L.Texts.ask(id), x, y + h - pad * 0.6, w, pad, h) - h * 0.015
     else
         local fc = h * 0.015
         local fy = y + h - pad * 0.6 - fc

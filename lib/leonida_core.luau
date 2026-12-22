@@ -94,6 +94,7 @@ local function pos_of(ent: string): Pos?
 end
 L.pos_of = pos_of
 
+-- Which way they face, in radians: 0 is north (+y), counter-clockwise.
 local function heading_of(ent: string): number?
     local ok, h = call("ENTITY::GET_ENTITY_HEADING", "h->f32", ent)
     return if ok and type(h) == "number" then h else nil
@@ -177,6 +178,7 @@ end
 L.store = store
 
 export type Phase = "home" | "called" | "spawning" | "coming" | "with_you" | "leaving" | "hospital"
+    | "waiting" -- somewhere for you to pick them up (leonida_pickup)
 
 export type Live = {
     job: string?, peer: string?, step: number?, jobCheck: number?,
