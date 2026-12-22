@@ -35,7 +35,7 @@ The ZIP contains custom portraits for everyone, 192 outfit previews, the app ico
 | Nicole | Stockport, upstairs | $7,000 | 12 |
 | Vicki | Delights | $1,200 | 13 |
 | Pilot Pete | Use his Crew waypoint outdoors | $5,000 | 3 |
-| Dre'Quan | Follow his Crew waypoint and enter the building | $1,500 | 33 |
+| Dre'Quan | Jack of Hearts, Upstairs Studio | $1,500 | 33 |
 | Cal | The Rusty Anchor | Free | 37 |
 | Niko | Messages only, see [Niko's contracts (beta)](#nikos-contracts-beta) | — | 3 |
 
