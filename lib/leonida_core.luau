@@ -138,9 +138,11 @@ end
 -- Saved per member ---------------------------------------------------------------------
 L.now_s = now_s
 
--- outfit: its hash. unlocked: their ability bought outright; ability_at: when it's ready again (Unix time).
+-- outfit: its hash. role: their job in a robbery (leonida_cover; nil is backup). unlocked: their ability bought outright; ability_at: when it's ready again (Unix time).
+-- owed: robbery money they're holding till you send them home. fence: your part of it once
+-- they've gone to fence it; fence_at: when that's done (Unix time).
 export type Saved = { calls: number, hospital_until: number, outfit: number?, bond: number, unlocked: boolean?,
-    ability_at: number? }
+    ability_at: number?, role: string?, owed: number?, fence: number?, fence_at: number? }
 
 -- Where a relationship starts. Brian and Cal are Jason's friends already
 -- ("Friend" is 120 points).
@@ -160,6 +162,10 @@ local function load_saved(m: Member): Saved
                 else math.max(math.min(calls * 3, 150), START_BOND[m.id] or 0),
             unlocked = if t.unlocked == true then true else nil,
             ability_at = if type(t.ability_at) == "number" then t.ability_at else nil,
+            role = if type(t.role) == "string" then t.role else nil,
+            owed = if type(t.owed) == "number" and t.owed > 0 then math.floor(t.owed) else nil,
+            fence = if type(t.fence) == "number" and t.fence > 0 then math.floor(t.fence) else nil,
+            fence_at = if type(t.fence_at) == "number" then t.fence_at else nil,
         }
     end
     return { calls = 0, hospital_until = 0, bond = START_BOND[m.id] or 0 }
@@ -168,7 +174,8 @@ L.load_saved = load_saved
 
 local function store(m: Member, s: Saved)
     local ok, err = pcall(vise.storage.set, "member." .. m.id, { calls = s.calls, hospital_until = s.hospital_until,
-        outfit = s.outfit, bond = s.bond, unlocked = s.unlocked, ability_at = s.ability_at })
+        outfit = s.outfit, bond = s.bond, unlocked = s.unlocked, ability_at = s.ability_at,
+        role = s.role, owed = s.owed, fence = s.fence, fence_at = s.fence_at })
     if not ok then
         log("could not save " .. m.id .. ": " .. tostring(err))
     end
@@ -209,11 +216,17 @@ export type Live = {
     partner_follow: boolean?, -- on the follow-and-converse task (Lucia's)
     follow_check_s: number?,
     enter_retry_s: number?, -- before sending them to your car again
+    climbing_s: number?, -- how long they've been making for a seat of the game's choosing
+    boat_s: number?, -- how long you've been in a boat they aren't in
+    apart_s: number?, still_s: number?, -- one of you on a boat's deck, the other not; standing still meanwhile
+    brought: number?, brought_at: number?, -- times put beside you for that, and when last
     seat: number?, seat_veh: string?, -- the seat they have in the car you're in
     seated: boolean?, reseat_tries: number?, held_out: boolean?, -- sat down in it (seat locked); stopped at the door
     stays_in: boolean?, -- leave-vehicle combat setting turned off while seated
     covering: string?, cover_warned: boolean?, -- who they hold at gunpoint while you aim (leonida_cover)
     engaged_until: number?, -- sent after your target: their follow waits till then (leonida_cover)
+    looting_until: number?, -- emptying a register or handing a bag over: not covering anyone till then
+    take: number?, take_ped: string?, -- what they've put in their bag, and which ped of theirs did
     leave_wait_s: number?, -- before telling them to get out after you
     weapons: { main: string, side: string, main_hash: number? }?, -- what they were given this time
     outfit_req: string?, -- an outfit request waiting to load, then put on them

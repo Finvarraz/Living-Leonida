@@ -2,9 +2,9 @@
 
 # Living Leonida
 
-Find Brian at the marina during the day or in his backyard after work, where Lori keeps the house running. Catch Cal leaning on the bar at the Rusty Anchor. Drop by Stockport and you might hear Andrea and Karim arguing about a radio. Walk up, press **Talk**, and take someone along for the ride. They carry their own guns and wear their own outfits. They back you up when you draw on someone and fight with you when it goes loud. Leave them alone for a while and they'll text you to hang out.
+Find Brian at the marina during the day or in his backyard after work, where Lori keeps the house running. Catch Cal leaning on the bar at the Rusty Anchor. Drop by Stockport and you might hear Andrea and Karim arguing about a radio. Walk up, press **Talk**, and take someone along for the ride. They carry their own guns and wear their own outfits. They back you up when you draw on someone, empty the registers while you hold the room, and fight with you when it goes loud. Leave them alone for a while and they'll text you to hang out.
 
-**[Download Living Leonida 0.9.0](Living-Leonida-0.9.0.zip?raw=true)** · [Install](#installation) · [Meet the crew](#meet-the-crew) · [Hanging out](#hanging-out) · [Texts](#texts-and-pickups) · [Backup](#backup) · [Relationships](#relationships-and-fees) · [Abilities](#abilities) · [Niko's contracts (beta)](#nikos-contracts-beta) · [Controls](#controls) · [What's new](#whats-new-in-090)
+**[Download Living Leonida 0.10.0](Living-Leonida-0.10.0.zip?raw=true)** · [Install](#installation) · [Meet the crew](#meet-the-crew) · [Hanging out](#hanging-out) · [Texts](#texts-and-pickups) · [Backup](#backup) · [Robberies](#robberies) · [Relationships](#relationships-and-fees) · [Abilities](#abilities) · [Niko's contracts (beta)](#nikos-contracts-beta) · [Controls](#controls) · [What's new](#whats-new-in-0100)
 
 ## Installation
 
@@ -12,8 +12,8 @@ This mod runs in GTA VI free roam on Windows with **VODKA**, **VISE** and the VI
 
 > **Use VISE 0.9.1 or later.** VISE 0.8.0 can't spawn people, so your crew never show up on it. VISE 0.9.0 fixed that, and 0.9.1 adds the bank deposits the mod uses for payments.
 
-1. Close the game. Back up any existing `crew.luau`, `stockport_room.luau` and `crew_assets` in your VODKA `scripts` folder. Updating from an earlier version? Just copy over it: your crew's progress and messages are kept. If you've written [your own chats](#write-your-own-chats), keep a copy of `scripts/lib/leonida_chats.luau` first, as updating replaces it.
-2. Download **Living-Leonida-0.9.0.zip** above and extract it. Copy its **scripts** folder into the VODKA folder, merging it with the existing folder. Check that you have:
+1. Close the game. Back up any existing `crew.luau`, `stockport_room.luau` and `crew_assets` in your VODKA `scripts` folder. Updating from an earlier version? Just copy over it: your crew's progress and messages are kept. If you've written [your own chats](#write-your-own-chats), keep a copy of `scripts/lib/leonida_chats.luau` first, as updating replaces it. That file hasn't changed since 0.9.0, so you can put your copy straight back.
+2. Download **Living-Leonida-0.10.0.zip** above and extract it. Copy its **scripts** folder into the VODKA folder, merging it with the existing folder. Check that you have:
    - `Vodka/scripts/crew.luau` and `Vodka/scripts/stockport_room.luau`
    - `Vodka/scripts/crew_assets/`
    - `Vodka/scripts/lib/cash.luau`
@@ -47,6 +47,10 @@ Residents appear when you get close or enter their building. They walk between l
 - **Talk to them.** Walk up to someone who's with you and talk, and they answer in their own voice.
 - **Share a drink.** Hold a drink close to someone who's with you and press **Give**. They take it and drink it in their own time.
 - **Dance.** Start dancing and everyone with you joins in where they stand, in the same style with moves of their own. Stop, and they fall back in with you.
+- **Go to a club.** Stay around one spot for a few seconds and they settle in too: a free stool, sofa or place at the bar, or a drink, a smoke or a gentle dance where they stand. It has to be a club with people dancing or a DJ. A quiet bar doesn't count.
+- **Take a boat out.** They come aboard boats and yachts with you. Stop the boat and stand around on deck, and they fish, drink, smoke or sit down.
+
+They get up and come along when you move on, or if a fight starts.
 
 ## Texts and pickups
 
@@ -91,7 +95,26 @@ Your crew follow your lead, so sneaking in stays quiet until you decide otherwis
 - **Fire,** and they go for your target. They also fight back whenever someone shoots at you.
 - **Lower your gun** for a few seconds and they stand down and fall back in with you.
 
+They only carry guns on their backs while you have yours out.
+
 In a car, everyone gets their own seat and keeps it, a pickup's bed included. They stay in until you get out or send them home.
+
+## Robberies
+
+Give your crew jobs before you hit a store or a bank. Open someone's card in the Crew app, select **Options** and pick their role. You can do it before you call them or while they're with you, and it's remembered for next time.
+
+| Role | What they do |
+| --- | --- |
+| **Backup** | Covers people, or the door if nobody else has it. Everyone starts with this one. |
+| **Collector** | Empties the registers into their own bag. |
+| **Crowd control** | Keeps a gun on people the whole time. |
+| **Door** | Watches the way you came in. |
+
+- **Collectors get on with it.** They go over the counter to reach a register, pick up money a teller has put on the counter, and keep working through a fight unless they drop below half their health. They empty registers only, not safes or vaults.
+- **Hand over a bag.** Carrying one? Stand close to someone and press **Give bag**. Each of them can hold two. With no bag on you, stand still next to someone who has one to take it back.
+- **Mind the dye packs.** Money your collectors took is safe once you're outside. Money you put in a bag yourself isn't, so take that bag back before you leave.
+- **Getting paid.** Collectors hold on to what they took while they're with you. Send them home and they fence it, which takes two to three minutes. They keep 10% and send you the rest on BuckMe, once you've lost the cops. If BuckMe is full, they hold the rest until there's room.
+- **Don't lose them.** If a collector goes down with the money still in their bag, it's gone.
 
 ## Relationships and fees
 
@@ -132,14 +155,15 @@ Every so often he offers a hit, with the pay in the offer. Take it and a red cir
 | --- | --- | --- |
 | Browse crew or outfits | ↑ / ↓ | D-pad up / down |
 | Switch between the Contacts, Abilities and Messages tabs | ← / → | D-pad left / right |
-| Move between a card's buttons, or your replies to a text | ↑ / ↓ | D-pad up / down |
+| Move to a card's ability button, or between your replies to a text | ↑ / ↓ | D-pad up / down |
+| Move between Call (or Send home) and Options on a card | ← / → | D-pad left / right |
 | Select | Enter or Shift | A |
 | Back | Backspace or R | B |
 | Set a waypoint on a supported card | ↓ | D-pad down |
 
 **In person:** stand within about two metres of someone and use **Talk**. Close your phone first.
 
-**By phone:** pick **Call** (it shows the fee, if there is one), then choose an outfit to place the call. The mod remembers the selection. If you're driving, stop to let your companion catch up. Select **Send home** on their card to dismiss them.
+**By phone:** pick **Call** (it shows the fee, if there is one) and they're on their way in the outfit they last wore. To change the outfit or their robbery role first, pick **Options** instead. Both are remembered. If you're driving, stop to let your companion catch up. Select **Send home** on their card to dismiss them.
 
 ## Troubleshooting
 
@@ -147,11 +171,25 @@ Every so often he offers a hit, with the pay in the offer. Take it and a red cir
 - **Other phone mods installed?** The phone has a limited number of free slots for mod apps. With more mod apps than free slots, VISE adds a **Next Page** tile: tap it to page through the mod apps, Crew included. With only one free slot, the mod apps take turns in it instead: move the selection off that slot and back to switch.
 - **Called someone and they never arrive?** If the call is called off with "can't make it right now", your VISE version can't spawn people (VISE 0.8.0 can't). Your fee is refunded. Update to VISE 0.9.1.
 - **No texts?** The first one can take a while. They only come from people who aren't with you, in free roam, with no wanted level and the Crew app closed. No more come while three chats are waiting for your answer.
+- **Collectors not collecting?** Check their role under **Options** and that you're inside the place with a gun on someone. Reading the registers only works on game build 1.0.2.1; on any other build, collectors act as backup.
+- **Haven't been paid?** The money comes after you send them home, once two to three minutes have passed and you're not wanted. Once you're outside with it, it's kept even if you quit the game.
 - **Someone missing?** Finish any active mission, step away from their exact spawn point and check their card. A downed companion can be unavailable for ten minutes.
 - **Empty Stockport room?** Inside the building, hold the grave accent key and tap **7** to toggle the planning room. The residents need the restored room active.
 - **Optional locker:** `optional/hq_locker.luau` is an experimental selector for owned inventory. It doesn't reproduce the full trunk loadout screen. Leave it disabled if you run into instability.
 - **Grey outfit picture or a letter instead of a portrait?** VISE has a small shared memory budget for pictures. The app frees older pictures and tries again. If it persists, check `vise.log` for `not loaded: out_of_memory` and remove other scripts that load pictures.
 - **Uninstall:** close the game, remove `crew.luau`, `stockport_room.luau`, the `crew_assets` folder and the `leonida_*.luau` files from `scripts/lib`, then restore any backups. Leave `scripts/lib/cash.luau` if another mod uses it. Remove the optional locker script if you installed it.
+
+## What's new in 0.10.0
+
+- **Robbery roles** — make someone a collector, put them on crowd control or give them the door. Set it under **Options** on their card.
+- **Collectors** — they go over the counter, empty the registers into their own bags and keep at it through a fight.
+- **Your share on BuckMe** — send your collectors home and they fence the take, keep 10% and send you the rest.
+- **Hand over loot bags** — give someone the bag you're carrying, or take one back. Two bags each.
+- **Boats and yachts** — the crew come aboard with you now, and fish, drink, smoke or sit down on deck when you stop.
+- **Clubs** — they find a stool, a sofa or a place at the bar, or have a drink and a dance where they stand.
+- **Quicker calls** — **Call** brings them straight over in the outfit they last wore. Picking an outfit moved to **Options**.
+- **Guns on backs** — they only carry them there while you have a gun out.
+- **Fixes** — companions no longer climb in and out of your car over and over after a fight.
 
 ## What's new in 0.9.0
 
@@ -215,8 +253,8 @@ Every so often he offers a hit, with the pay in the offer. Take it and a red cir
 
 The repository tracks a snapshot of the Crew scripts and Stockport changes: `crew.luau` and `stockport_room.luau` at the top, and the mod's library files in `lib/`.
 
-**ZIP SHA-256 (0.9.0)**  
-`513435e63ecd7bc4891e24db942df23d2bf19cfc109f5206116e01ce4c6e4dc9`
+**ZIP SHA-256 (0.10.0)**  
+`9593238f03e5b163e6e7a84c0e5197fd23c491d418f2865e1db189859eb4b7c5`
 
 ## Copyright and affiliation
 

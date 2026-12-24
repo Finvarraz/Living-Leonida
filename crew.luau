@@ -27,9 +27,9 @@
 --   leonida_story      story beats: lore texts on the secure line by chapter (Raul's return)
 --   leonida_texts      text conversations with the crew, written in leonida_chats
 --   leonida_pickup     someone waiting to be picked up (spots: leonida_spots)
---   leonida_cover      backup when you draw on someone: crew cover the people around
+--   leonida_cover      backup when you draw on someone: crew cover the people around; robbery roles
 --   leonida_reply      followers answering when you lock on and talk to them
---   leonida_give       handing a follower the drink in your hand
+--   leonida_give       handing a follower the drink in your hand, or a bag (and taking one back)
 --   leonida_dance      followers dancing when you do
 --   leonida_jobs       Niko's contracts
 --   leonida_app        the Crew app on the phone, notification cards, the fallback page
@@ -156,6 +156,7 @@ L.despawn = despawn
 
 -- Leaves the group and walks off; `despawn` follows once out of sight.
 local function send_off(l: Live, why: string)
+    L.Cover.settle(l)
     remove_blip(l)
     if l.ped ~= nil and exists(l.ped) and not is_dead(l.ped) then
         l.partner_follow = false
@@ -247,6 +248,7 @@ local function to_hospital(l: Live)
         Notice.show(string.format("%s is down and out of action for %d minutes.", l.m.name, HOSPITAL_MINUTES), 5)
     end
     l.paid = nil
+    l.take, l.take_ped = nil, nil -- their bag is where they fell
     l.hp_seen, l.hurt_at, l.heal_acc = nil, nil, nil
     l.saved.hospital_until = now_s() + HOSPITAL_MINUTES * 60
     store(l.m, l.saved)
@@ -878,6 +880,47 @@ local function free_passenger_seat(l: Live, veh: string, me: string): number?
     return nil
 end
 
+-- In a fight the game's combat puts them in your car itself, in a seat it picks. Sending
+-- them to another one then cancels the climb: they get in, get out, and round again. So
+-- the seat they're already making for becomes theirs. True: leave them to it.
+local CLIMB_S = 20
+local function making_for_a_seat(l: Live, ped: string, veh: string): boolean
+    local function heading(who: string): number?
+        local ok, seat = call("PED::GET_SEAT_PED_IS_TRYING_TO_ENTER", "h->i32", who)
+        return if ok and type(seat) == "number" and seat >= 0 then seat else nil -- below 0: none, or the driver's
+    end
+    local seat = heading(ped)
+    if seat == nil or table.find(passenger_seats(veh), seat) == nil then
+        l.climbing_s = nil
+        return false
+    end
+    if l.seat == seat and same_entity(l.seat_veh, veh) then
+        return true
+    end
+    local okv, which = call("PED::GET_VEHICLE_PED_IS_ENTERING", "h,b->h", ped, false)
+    if okv and type(which) == "string" and exists(which) and not same_entity(which, veh) then
+        return false -- some other car
+    end
+    l.climbing_s = (l.climbing_s or 0) + 0.5
+    if (l.climbing_s :: number) > CLIMB_S then
+        return false -- stuck: sent again the usual way
+    end
+    for _, other in crew do
+        if other ~= l and other.seat == seat and same_entity(other.seat_veh, veh) and other.ped ~= nil then
+            if other.seated then
+                return false -- taken: they need a free one
+            end
+            if heading(other.ped) == seat then
+                return true -- both want it: the game sorts that out, better than being pulled back
+            end
+            other.seat, other.seat_veh = nil, nil -- hasn't started for it: gets another
+        end
+    end
+    log(string.format("%s climbing into seat %d (the game's pick): theirs", l.m.id, seat))
+    l.seat, l.seat_veh, l.climbing_s = seat, veh, nil
+    return true
+end
+
 -- Which passenger seat of `veh` this ped sits in (nil: none of them).
 local function seat_of(veh: string, ped: string): number?
     for _, seat in passenger_seats(veh) do
@@ -904,6 +947,94 @@ local function stay_in_fights(l: Live, ped: string, stay: boolean)
     l.stays_in = stay
     log(string.format("%s leave-vehicle combat setting %d: %s -> %s", l.m.id, LEAVE_VEHICLES,
         tostring(before), tostring(after)))
+end
+
+-- In a boat, or standing on one.
+local function on_boat(ped: string): boolean
+    local ok, yes = call("PED::IS_PED_IN_ANY_BOAT", "h->b", ped)
+    return ok and yes == true
+end
+
+-- Boats: nobody can walk over water, and some have no way in on foot at all. They get
+-- this long to climb in themselves (from a dock, say), then they're put in their seat.
+local BOAT_WALK_S, BOAT_NO_WAY_S, BOAT_CLIMB_S = 6, 1.5, 14
+
+-- True once they've been put in.
+local function into_boat(l: Live, ped: string, me: string, boat: string): boolean
+    l.boat_s = (l.boat_s or 0) + 0.5
+    local seat = free_passenger_seat(l, boat, me)
+    if seat == nil then
+        return false
+    end
+    local known = car_seats[boat]
+    local wait = if known ~= nil and known.warp[seat] then BOAT_NO_WAY_S
+        elseif making_for_a_seat(l, ped, boat) then BOAT_CLIMB_S else BOAT_WALK_S
+    if (l.boat_s :: number) < wait then
+        return false
+    end
+    l.boat_s, l.enter_retry_s = 0, 3.0
+    l.seat, l.seat_veh = seat, boat
+    local ok, err = call("TASK::TASK_WARP_PED_INTO_VEHICLE", "h,h,i32->", ped, boat, seat)
+    log(string.format("%s put in your boat (seat %d)%s", l.m.id, seat, if ok then "" else " refused: " .. tostring(err)))
+    return true
+end
+
+-- On deck: they can't find their way onto a boat you're standing on, or off it again. When
+-- one of you is on a boat and the other isn't, and they've stopped or it's gone on a while,
+-- they're put beside you. Only with you steady on your feet (or at the wheel, going slowly).
+local BESIDE = { { 0, -1.2 }, { -1.0, -0.8 }, { 1.0, -0.8 }, { -1.0, -1.8 }, { 1.0, -1.8 }, { 0, -2.4 } }
+local function beside_you(l: Live, ped: string, me: string): boolean
+    local here, there = on_boat(me), on_boat(ped)
+    if here == there then
+        l.apart_s, l.still_s = nil, nil
+        if not here then
+            l.brought = nil
+        end
+        return false
+    end
+    local function speed(who: string): number
+        local ok, v = call("ENTITY::GET_ENTITY_SPEED", "h->f32", who)
+        return if ok and type(v) == "number" then v else math.huge
+    end
+    l.apart_s = (l.apart_s or 0) + 0.5
+    l.still_s = if speed(ped) < 0.5 then (l.still_s or 0) + 0.5 else 0
+    if (l.still_s :: number) < 2.5 and (l.apart_s :: number) < 8 then
+        return false
+    end
+    local boat = VehicleHelpers.current_vehicle(me)
+    local now = vise.time.clock()
+    local tries = l.brought or 0
+    if boat == nil and tries >= 3 and now - (l.brought_at or 0) > 60 then
+        tries = 0
+    end
+    if tries >= (if boat ~= nil then 2 else 3) or speed(me) > 2 then
+        return false -- keeps ending up in the water, or no time for it
+    end
+    for _, busy in { "ENTITY::IS_ENTITY_IN_WATER", "PED::IS_PED_CLIMBING", "PED::IS_PED_JUMPING", "PED::IS_PED_FALLING" } do
+        local ok, yes = call(busy, "h->b", me)
+        if boat == nil and ok and yes == true then
+            return false
+        end
+    end
+    local place = 0
+    for i, other in crew do
+        if other == l then
+            place = i
+        end
+    end
+    local at = BESIDE[(place + tries) % #BESIDE + 1]
+    local ok, x, y, z = call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", me, at[1], at[2],
+        if boat ~= nil then 0.4 else 0.05)
+    if not ok or type(x) ~= "number" then
+        return false
+    end
+    ViseHelpers.teleport_entity(ped, x, y, z)
+    if boat ~= nil then
+        call("PED::_SET_PED_GROUND_VEHICLE", "h,h->", ped, boat) -- so they move with it
+    end
+    l.brought, l.brought_at, l.apart_s, l.still_s = tries + 1, now, nil, nil
+    log(string.format("%s couldn't get %s the boat: brought to you", l.m.id, if here then "onto" else "off"))
+    return true
 end
 
 -- Returns true while a car ride is being handled (so walking isn't given back).
@@ -942,7 +1073,7 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
                     log(string.format("%s sitting in your car (seat %s)", l.m.id, tostring(l.seat)))
                 end
                 stay_in_fights(l, ped, true)
-                l.reseat_tries = 0
+                l.reseat_tries, l.climbing_s, l.boat_s = 0, nil, nil
                 return true
             end
             if own and l.seated then
@@ -956,7 +1087,7 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
                 end
                 return true
             end
-            if own then
+            if own or making_for_a_seat(l, ped, mine) then
                 return true -- on the way in to their own seat
             end
             -- Climbing in without a seat of their own (the game sent them): give
@@ -996,12 +1127,13 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
         if theirs ~= nil then
             return true -- still getting out of another car; next check
         end
-        if l.seat ~= nil and same_entity(l.seat_veh, mine) then
-            -- Already on the way to their own seat: leave them to it.
-            local ok_s, going = call("PED::GET_SEAT_PED_IS_TRYING_TO_ENTER", "h->i32", ped)
-            if ok_s and going == l.seat then
-                return true
-            end
+        if not (ok_me and me_in == true and on_boat(me)) then
+            l.boat_s = nil
+        elseif into_boat(l, ped, me, mine) then
+            return true
+        end
+        if making_for_a_seat(l, ped, mine) then
+            return true -- already on the way in
         end
         if (l.enter_retry_s or 0) > 0 then
             return true
@@ -1030,7 +1162,7 @@ local function ride_with_you(l: Live, ped: string, me: string): boolean
         end
         return true
     end
-    l.leave_wait_s = nil
+    l.leave_wait_s, l.climbing_s, l.boat_s = nil, nil, nil
     l.seat, l.seat_veh = nil, nil
     return false
 end
@@ -1062,6 +1194,11 @@ local function keep_walking_with_you(l: Live, ped: string, me: string, dt: numbe
     if l.phase ~= "with_you" then
         l.seated, l.stays_in = false, nil -- a later ped starts with the game's own setting
     elseif ride_with_you(l, ped, me) then
+        return
+    elseif beside_you(l, ped, me) then
+        if VehicleHelpers.current_vehicle(me) == nil then
+            start_partner_follow(ped, me)
+        end
         return
     end
     local st = follow_status(ped)

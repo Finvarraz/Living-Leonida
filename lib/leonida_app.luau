@@ -43,7 +43,9 @@ local function status_text(l: Live): string
     elseif p == "waiting" then
         return "Waiting for you"
     elseif p == "with_you" then
-        return if riding_with_you(l) then "Riding with you" else "With you"
+        local role = L.Cover.role(l)
+        return (if riding_with_you(l) then "Riding with you" else "With you")
+            .. (if role.id ~= "backup" then "  ·  " .. role.name else "")
     elseif p == "leaving" then
         return "Heading home"
     elseif on_mission() then
@@ -207,12 +209,13 @@ local C = L.fill(L.C, {
 
 local app = L.fill(L.app, {
     open = false,
-    view = "list" :: "list" | "card" | "outfits" | "thread",
+    view = "list" :: "list" | "card" | "options" | "outfits" | "thread",
     tab = "crew" :: "crew" | "abilities" | "secure", -- the list's tabs
     thread = nil :: string?, -- the secure thread open (a contact's id)
     tscroll = 0.0, -- the thread scrolled up from its newest message
     tbtn = 1, -- the offer's focused button: 1 take, 2 not now
-    btn = 1, -- the card's focused button: 1 their main one, 2 their ability
+    btn = 1, -- the card's focused button: 1 their main one, 2 their ability, 3 Options
+    opt = 1, -- the row picked in Options
     osel = 1, -- the outfit picked in the outfit list
     oscroll = 0, -- outfit list: rows scrolled past the top
     sel = 1,
@@ -352,6 +355,14 @@ local function card_action(l: Live): (string?, string?)
 end
 L.card_action = card_action
 
+-- Whether the card has Options: any time they can be called, or are with you
+-- (in the car too: that's when you'd plan).
+function L.card_options(l: Live): boolean
+    return not l.m.line and selectable(l)
+end
+
+local bag_warned: { [Live]: number } = {} -- "they've got a bag" said, before sending them home
+
 local function do_action(l: Live)
     local label = card_action(l)
     if l.m.line then
@@ -360,22 +371,20 @@ local function do_action(l: Live)
         return
     end
     if label == "Call" then
-        local list = l.m.outfits
-        if list ~= nil and #list > 1 then
-            -- Pick what they wear first; the call goes out from the outfit list.
-            L.play_sound("select")
-            app.view = "outfits"
-            app.osel = L.outfit_index(l)
-            app.oscroll = math.max(0, app.osel - 2)
-            return
-        end
-        L.call_over(l) -- plays the call chime
+        L.call_over(l) -- in what they last wore (Options changes it); plays the call chime
     elseif label == "Cancel call" then
         L.play_sound("select")
         L.refund_fee(l)
         L.set_phase(l, "home")
     elseif label == "Send home" then
         L.play_sound("select")
+        local now = vise.time.clock()
+        if l.ped ~= nil and L.Give.has_bag(l.ped) and now > (bag_warned[l] or -100) + 15 then
+            bag_warned[l] = now
+            Notice.show(string.format("%s still has a bag. Take it first, or press again to send %s home with it.",
+                l.m.name, l.m.him), 6)
+            return
+        end
         L.send_off(l, "sent home")
     else
         return
@@ -473,6 +482,24 @@ end
 
 -- The Crew app's page drawing. One table, not six locals: crew.luau sits at
 -- Luau's limit of 200 locals in one scope.
+-- What Options lists for them: the outfit while they can still change, the roles,
+-- and Call when they can be called.
+type OptionRow = { kind: string, role: any }
+local function option_rows(l: Live): { OptionRow }
+    local out: { OptionRow } = {}
+    local list = l.m.outfits
+    if list ~= nil and #list > 1 and (l.phase == "home" or l.phase == "waiting") then
+        table.insert(out, { kind = "outfit" })
+    end
+    for _, role in L.Cover.ROLES do
+        table.insert(out, { kind = "role", role = role })
+    end
+    if card_action(l) == "Call" then
+        table.insert(out, { kind = "call" })
+    end
+    return out
+end
+
 local View: any = {}
 
 function View.list(x: number, y: number, w: number, h: number, pad: number)
@@ -670,7 +697,24 @@ function View.card(l: Live, x: number, y: number, w: number, h: number, pad: num
     elseif label ~= nil then
         local fee = if label == "Call" then L.recruit_fee(l) else 0
         if fee > 0 then label = "Call for " .. Cash.format(fee) end
-        Ability.button(label, bx, bty, bw, bh, focus == 1, true)
+        if L.card_options(l) then
+            local gap = pad * 0.4
+            local ow = (bw - gap) * 0.36
+            Ability.button(label, bx, bty, bw - gap - ow, bh, focus == 1, true)
+            Ability.button("Options", bx + bw - ow, bty, ow, bh, focus == 3, true)
+        else
+            Ability.button(label, bx, bty, bw, bh, focus == 1, true)
+        end
+    elseif L.card_options(l) then
+        -- In the car, or a call you can't pay for: Options is still there, with why above it.
+        Ability.button("Options", bx, bty, bw, bh, focus == 3, true)
+        if why ~= nil then
+            local lsize, lgap = cap(small * 0.9), small * 0.45
+            local lines = math.max(1, math.ceil(Draw.measure(why, lsize, "plain") / (bw * 0.92)))
+            bty -= h * 0.018 + lines * small * 0.9 + (lines - 1) * lgap
+            UI.text(why, x + w / 2, bty, { size = lsize, color = C.muted, align = "center", capline = true,
+                wrap = bw, line_gap = lgap })
+        end
     elseif why ~= nil then
         UI.text(why, x + w / 2, bty + bh * 0.2, { size = cap(small), color = C.muted, align = "center",
             wrap = bw, capline = true })
@@ -713,6 +757,62 @@ function View.card(l: Live, x: number, y: number, w: number, h: number, pad: num
         -- Under the bio, however many lines it runs to.
         UI.text("Down  /  Set waypoint",x+w/2,by+bio_h+h*0.04,{size=cap(small),color=C.text,align="center",capline=true})
     end
+end
+
+-- Options: what they wear, and their job if it comes to a robbery. Kept for next time.
+function View.options(l: Live, x: number, y: number, w: number, h: number, pad: number)
+    local title_cap = h * 0.042
+    UI.text("Options", x + pad, y + h * 0.075, { size = cap(title_cap, "condensed"), face = "condensed",
+        color = C.text, capline = true })
+    UI.text(l.m.name, x + pad, y + h * 0.075 + title_cap + h * 0.022, { size = cap(h * 0.022), color = C.muted,
+        capline = true })
+    local list = option_rows(l)
+    app.opt = math.clamp(app.opt, 1, #list)
+    local row_h = h * 0.07
+    local name_cap, small = row_h * 0.25, h * 0.02
+    local ry = y + h * 0.19
+    local mine = L.Cover.role(l)
+    local said_role = false
+    for i, r in list do
+        local on = i == app.opt
+        if r.kind == "call" then
+            local fee = L.recruit_fee(l)
+            local bh = h * 0.085
+            Ability.button(if fee > 0 then "Call for " .. Cash.format(fee) else "Call", x + pad, y + h - pad - bh,
+                w - pad * 2, bh, on, true)
+            continue
+        end
+        if r.kind == "role" and not said_role then
+            said_role = true
+            UI.text("In a robbery", x + pad, ry + small, { size = cap(small), color = C.muted, capline = true })
+            ry += small * 3
+        end
+        if on then
+            Draw.round_rect(x + pad * 0.5, ry + 2, w - pad, row_h - 4, row_h * 0.25, C.select)
+        end
+        local ty = ry + (row_h - name_cap) / 2
+        local o: any = { size = cap(name_cap, "bold"), face = "bold", color = if on then C.text else C.muted,
+            capline = true, max_width = w * 0.42 }
+        if r.kind == "outfit" then
+            local worn = (l.m.outfits :: any)[L.outfit_index(l)]
+            UI.text("Outfit", x + pad, ty, o)
+            UI.text(if worn ~= nil then worn.name else "", x + w - pad, ty, { size = cap(name_cap), color = C.muted,
+                align = "right", capline = true, max_width = w * 0.5 })
+            ry += row_h + h * 0.02
+        else
+            UI.text(r.role.name, x + pad, ty, o)
+            if r.role.id == mine.id then
+                local dot = row_h * 0.18
+                Draw.shape("circle", x + w - pad - dot, ry + (row_h - dot) / 2, dot, dot, C.accent)
+            end
+            ry += row_h
+        end
+    end
+    -- What the role picked does (or the one they have, off the roles).
+    local at = list[app.opt]
+    local role = if at ~= nil and at.kind == "role" then at.role else mine
+    UI.text(role.about, x + pad, ry + h * 0.03, { size = cap(small), color = C.muted, wrap = w - pad * 2,
+        capline = true, line_gap = small * 0.5 })
 end
 
 -- The status bar: the game's clock, as the phone's own screens show it.
@@ -888,10 +988,10 @@ function View.outfits(l: Live, x: number, y: number, w: number, h: number, pad: 
         local by = top + (track_h - bar_h) * (app.oscroll / (#list - rows))
         Draw.round_rect(x + w - pad * 0.35, by, 3, bar_h, 1.5, C.line)
     end
-    -- the call button
+    -- the button: wears it, back to Options
     Draw.round_rect(x + pad, bty, w - pad * 2, bh, bh / 2, C.text)
     local bcap = bh * 0.32
-    UI.text("Call in this outfit", x + w / 2, bty + (bh - bcap) / 2, { size = cap(bcap, "bold"), face = "bold",
+    UI.text("Wear this", x + w / 2, bty + (bh - bcap) / 2, { size = cap(bcap, "bold"), face = "bold",
         color = C.ink, align = "center", capline = true })
 end
 
@@ -906,6 +1006,8 @@ function View.app()
         Secure.draw_thread(0, bar, w, h - bar, pad)
     elseif app.view == "outfits" and app.member ~= nil then
         View.outfits(app.member, 0, bar, w, h - bar, pad)
+    elseif app.view == "options" and app.member ~= nil then
+        View.options(app.member, 0, bar, w, h - bar, pad)
     elseif app.view == "card" and app.member ~= nil then
         View.card(app.member, 0, bar, w, h - bar, pad)
     else
@@ -1304,7 +1406,7 @@ local function tick_app(dt: number)
         local l = app.member
         local list = if l ~= nil then l.m.outfits else nil
         if l == nil or list == nil or #list == 0 or (l.phase ~= "home" and l.phase ~= "waiting") then
-            app.view = if l ~= nil then "card" else "list"
+            app.view = if l ~= nil then "options" else "list"
             return
         end
         local before = app.osel
@@ -1315,23 +1417,60 @@ local function tick_app(dt: number)
         elseif action_pressed("accept") then
             l.saved.outfit = list[app.osel].hash
             store(l.m, l.saved)
-            L.call_over(l) -- plays the call chime
-            app.view, app.member = "list", nil
+            L.play_sound("select")
+            app.view = "options"
             return
         elseif action_pressed("back") then
             L.play_sound("back")
-            app.view = "card"
+            app.view = "options"
             return
         end
         if app.osel ~= before then
             L.play_sound("move")
         end
+    elseif app.view == "options" then
+        local l = app.member
+        if l == nil or not L.card_options(l) then
+            app.view = if l ~= nil then "card" else "list"
+            return
+        end
+        local list = option_rows(l)
+        app.opt = math.clamp(app.opt, 1, #list)
+        if action_pressed("up") then
+            app.opt = if app.opt <= 1 then #list else app.opt - 1
+            L.play_sound("move")
+        elseif action_pressed("down") then
+            app.opt = if app.opt >= #list then 1 else app.opt + 1
+            L.play_sound("move")
+        elseif action_pressed("accept") then
+            local r = list[app.opt]
+            if r.kind == "call" then
+                L.call_over(l) -- plays the call chime
+                app.view, app.member = "list", nil
+            elseif r.kind == "outfit" then
+                L.play_sound("select")
+                app.view = "outfits"
+                app.osel = L.outfit_index(l)
+                app.oscroll = math.max(0, app.osel - 2)
+            else
+                L.play_sound("select")
+                L.Cover.set_role(l, r.role.id)
+            end
+        elseif action_pressed("back") then
+            L.play_sound("back")
+            app.view = "card"
+        end
     else
         local l = app.member
         local up, down = action_pressed("up"), action_pressed("down")
+        local left, right = action_pressed("left"), action_pressed("right")
         if action_pressed("accept") and l ~= nil then
-            if Ability.focus(l) == 2 then
+            local focus = Ability.focus(l)
+            if focus == 2 then
                 Ability.press(l)
+            elseif focus == 3 then
+                L.play_sound("select")
+                app.view, app.opt = "options", 1
             else
                 do_action(l)
             end
@@ -1340,10 +1479,19 @@ local function tick_app(dt: number)
                 L.play_sound("back")
             end
             app.view, app.member = "list", nil
-        elseif (up or down) and Ability.list[l.m.id] ~= nil and app.tab ~= "abilities" then
-            -- Up/Down move between their two buttons.
+        elseif (left or right) and app.tab ~= "abilities" then
+            -- Left/Right move between Call (or Send home) and Options.
             local was = Ability.focus(l)
-            app.btn = if was == 1 then 2 else 1
+            if was ~= 2 then
+                app.btn = if left then 1 else 3
+                if Ability.focus(l) ~= was then
+                    L.play_sound("move")
+                end
+            end
+        elseif (up or down) and Ability.list[l.m.id] ~= nil and app.tab ~= "abilities" then
+            -- Up/Down move between those and their ability.
+            local was = Ability.focus(l)
+            app.btn = if was == 2 then 1 else 2
             if Ability.focus(l) ~= was then
                 L.play_sound("move")
             end

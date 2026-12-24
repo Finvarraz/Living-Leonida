@@ -405,17 +405,16 @@ end
 -- always when their main button has nothing to do.
 function Ability.focus(l: Live): number
     local ab = Ability.list[l.m.id]
-    if ab == nil then
-        return 1
-    end
-    if ab.passive then
-        return if app.tab == "abilities" then 2 else 1 -- no button of its own to move to
-    end
     -- From the Abilities tab the card shows only the ability.
-    if app.tab == "abilities" or L.card_action(l) == nil then
+    if app.tab == "abilities" and ab ~= nil then
         return 2
     end
-    return app.btn
+    -- An always-on ability has no button of its own to move to.
+    local has = { L.card_action(l) ~= nil, ab ~= nil and not ab.passive, L.card_options(l) }
+    if has[app.btn] then
+        return app.btn
+    end
+    return if has[1] then 1 elseif has[3] then 3 elseif has[2] then 2 else 1
 end
 
 function Ability.press(l: Live)
@@ -446,9 +445,12 @@ function Ability.button(label: string, x: number, y: number, w: number, h: numbe
     local fill = if focus then (if live then C.text else C.grey) else C.faint
     Draw.round_rect(x, y, w, h, h / 2, fill)
     local bcap = h * 0.3
+    while bcap > h * 0.16 and Draw.measure(label, Draw.cap_size(bcap, "bold"), "bold") > w - h * 0.5 do
+        bcap *= 0.95 -- a long label in a narrow button is set smaller
+    end
     UI.text(label, x + w / 2, y + (h - bcap) / 2, { size = Draw.cap_size(bcap, "bold"), face = "bold",
         color = if focus then C.ink elseif live then C.text else C.grey, align = "center", capline = true,
-        max_width = w - h })
+        max_width = w - h * 0.4 })
 end
 
 return L
